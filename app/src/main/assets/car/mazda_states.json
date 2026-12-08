@@ -1,0 +1,44 @@
+{
+  "panels": {
+    "FRONT_LEFT": {
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "open_angle_deg": -55
+    },
+    "FRONT_RIGHT": {
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "open_angle_deg": 55
+    },
+    "REAR_LEFT": {
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "open_angle_deg": -60
+    },
+    "REAR_RIGHT": {
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "open_angle_deg": 60
+    },
+    "TRUNK": {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "open_angle_deg": -65
+    }
+  }
+}

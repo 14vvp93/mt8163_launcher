@@ -1,0 +1,6 @@
+2003 Mazda 3 BK Hatchback by Res1n
+https://sketchfab.com/3d-models/2003-mazda-3-bk-hatchback-7d3ac0221bfa479eb920bd2c83417986
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Modified: graphite paint, antenna, reduced geometry, plates, panel rig, animation clips, light controls.
+GLB assembled from binary parts; SHA-256 e0000e201db018a81e0b1e6d617e2d6941937b3049820fffa1930adc607170ed.
+Renderer: approximate studio shading, alpha blending, dynamic emission (not full PBR). Panel fits and target performance need device testing.

@@ -15,4 +15,26 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/mazdaAssets'))
 }
+def modelParts = fileTree('src/main/modelParts') { include 'mazda_bk.part*' }
+def generatedModel = layout.buildDirectory.file('generated/mazdaAssets/car/mazda_bk.glb')
+def assembleMazda = tasks.register('assembleMazdaModel') {
+    inputs.files(modelParts)
+    outputs.file(generatedModel)
+    doLast {
+        def parts = modelParts.files.sort { it.name }
+        if (parts.size() != 10) throw new GradleException('Missing Mazda GLB parts')
+        def output = generatedModel.get().asFile
+        output.parentFile.mkdirs()
+        output.withOutputStream { stream -> parts.each { part ->
+            part.withInputStream { input -> stream << input }
+        } }
+        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(output.bytes).encodeHex().toString()
+        if (actual != 'e0000e201db018a81e0b1e6d617e2d6941937b3049820fffa1930adc607170ed') {
+            output.delete()
+            throw new GradleException('Mazda GLB checksum mismatch')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn assembleMazda }
