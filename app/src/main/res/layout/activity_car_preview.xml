@@ -5,7 +5,7 @@
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center" android:padding="8dp" android:text="Mazda 3 BK · 32S Galaxy Gray"
+            android:gravity="center" android:padding="8dp" android:text="Mazda 3 BK · 3D DEMO"
             android:textColor="#FFFFFF" android:textSize="20sp" />
         <com.mt8163.launcher.CarPreviewView android:id="@+id/car_preview"
             android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
@@ -20,6 +20,19 @@
             android:orientation="vertical" android:padding="8dp">
             <Button android:id="@+id/close_preview" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Назад" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Колір кузова" android:textColor="#FFFFFF" android:textStyle="bold" android:paddingTop="8dp" />
+            <TextView android:id="@+id/paint_sample" android:layout_width="match_parent" android:layout_height="34dp"
+                android:gravity="center" android:textSize="14sp" />
+            <LinearLayout android:id="@+id/paint_palette" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Відтінок" android:textColor="#DDDDDD" />
+            <SeekBar android:id="@+id/paint_hue" android:layout_width="match_parent" android:layout_height="36dp" android:max="359" android:contentDescription="Відтінок кузова" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Насиченість" android:textColor="#DDDDDD" />
+            <SeekBar android:id="@+id/paint_saturation" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Насиченість кузова" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Яскравість" android:textColor="#DDDDDD" />
+            <SeekBar android:id="@+id/paint_value" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Яскравість кузова" />
+            <Button android:id="@+id/paint_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="32S Galaxy Gray" />
             <Switch android:id="@+id/front_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Передні ліві" android:textColor="#FFFFFF" android:showText="true"

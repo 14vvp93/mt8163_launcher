@@ -44,6 +44,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     public CarPreviewView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        PaintSettings.load(context);
         setEGLContextClientVersion(2);
         setEGLConfigChooser(CarPreviewView::chooseConfig);
         scene = new Scene(context.getApplicationContext());
@@ -512,7 +513,8 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
             GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
-            GLES20.glUniform4fv(colorUniform,1,lampOn?mat.onColor:mat.color,0);
+            float[] override=mat.bodyPaint?PaintSettings.linearColor():null;
+            GLES20.glUniform4fv(colorUniform,1,override!=null?override:lampOn?mat.onColor:mat.color,0);
             GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);
             GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
             GLES20.glUniform1f(metalUniform,mat.metal); GLES20.glUniform1f(roughUniform,mat.rough);
