@@ -77,7 +77,7 @@ public final class CarPreviewView extends GLSurfaceView {
         getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
     }
 
-    public void setSpeedKph(int value) { SHARED_STATE.setSpeedKph(value); requestRender(); }
+    public void setSpeedKph(int value) { SHARED_STATE.setSpeedKph(value,SystemClock.elapsedRealtime()); requestRender(); }
 
     public void setPanel(CarState.Panel panel, boolean open) {
         SHARED_STATE.setOpen(panel, open);
@@ -91,7 +91,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "plate": scene.state.setPlateLights(on); break;
                 case "hazards": scene.state.setHazards(on,SystemClock.elapsedRealtime()); break;
                 case "high_beam": scene.state.setHighBeam(on); break;
-                case "reverse": scene.state.setReverse(on); break;
+                case "reverse": scene.state.setReverse(on,SystemClock.elapsedRealtime()); break;
                 case "front_fog": scene.state.setFrontFog(on); break;
                 case "rear_fog": scene.state.setRearFog(on); break;
                 case "turn_left": scene.state.setTurnLeft(on,SystemClock.elapsedRealtime()); break;
@@ -259,7 +259,8 @@ public final class CarPreviewView extends GLSurfaceView {
             if(type!=5125 && type!=5123) throw new IllegalArgumentException("Index type");
             ShortBuffer indices=ByteBuffer.allocateDirect(count*2).order(ByteOrder.nativeOrder()).asShortBuffer();
             for(int i=0;i<count;i++) {
-                int v=type==5125?data.getInt(off+i*4):data.getShort(off+i*2)&65535;
+                int index=mirror?(i%3==1?i+1:i%3==2?i-1:i):i;
+                int v=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
                 if(v<0 || v>=n) throw new IllegalArgumentException("Invalid index");
                 indices.put((short)v);
             }
@@ -276,7 +277,6 @@ public final class CarPreviewView extends GLSurfaceView {
         final Mesh[] struts=new Mesh[4];
         final Group[] wheels=new Group[4];
         float wheelAngle;
-        long wheelTime;
         Group hatch;
         Mesh groundShadow;
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
@@ -384,7 +384,6 @@ public final class CarPreviewView extends GLSurfaceView {
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             previousFrame=0;
-            wheelTime=0;
             wasMoving=false;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
@@ -535,9 +534,7 @@ public final class CarPreviewView extends GLSurfaceView {
             long now=SystemClock.elapsedRealtime();
             yaw=state.getYaw();
             int speed=state.getSpeedKph();
-            float wheelDt=wheelTime==0?0:Math.min(.10f,(now-wheelTime)/1000f);
-            wheelTime=now;
-            wheelAngle=(wheelAngle+(state.isReverseOn()?1:-1)*speed/3.6f/.325f*wheelDt*57.29578f)%360f;
+            wheelAngle=state.getWheelAngle(now);
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=false;
