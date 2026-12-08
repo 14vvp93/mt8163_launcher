@@ -22,9 +22,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGL10;
+import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
-/** GLB V5 geometry with V6 studio reflections, indexed meshes and independent controls. */
+/** V7 lighting and Galaxy Gray paint, indexed GLES2 geometry and independent controls. */
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX;
@@ -39,11 +41,27 @@ public final class CarPreviewView extends GLSurfaceView {
     public CarPreviewView(Context context, AttributeSet attrs) {
         super(context, attrs);
         setEGLContextClientVersion(2);
-        setEGLConfigChooser(8,8,8,8,16,0);
+        setEGLConfigChooser(CarPreviewView::chooseConfig);
         scene = new Scene(context.getApplicationContext());
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
         setPreserveEGLContextOnPause(true);
+    }
+
+    /** Prefer 2x MSAA on mobile; preserve a non-MSAA fallback for MT8163. */
+    private static EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
+        for (int samples : new int[]{2,0}) {
+            for (int depth : new int[]{24,16}) {
+                int[] spec = {EGL10.EGL_RED_SIZE,8,EGL10.EGL_GREEN_SIZE,8,
+                        EGL10.EGL_BLUE_SIZE,8,EGL10.EGL_ALPHA_SIZE,8,EGL10.EGL_DEPTH_SIZE,depth,
+                        0x3040,4,0x3032,samples>0?1:0,0x3031,samples,EGL10.EGL_NONE};
+                int[] count = new int[1];
+                EGLConfig[] configs = new EGLConfig[1];
+                if (egl.eglChooseConfig(display,spec,configs,1,count) && count[0]>0)
+                    return configs[0];
+            }
+        }
+        throw new IllegalStateException("No GLES2 EGL configuration");
     }
 
     public void setPanel(CarState.Panel panel, boolean open) {
@@ -57,6 +75,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "parking": scene.state.setParkingLights(on); break;
                 case "plate": scene.state.setPlateLights(on); break;
                 case "hazards": scene.state.setHazards(on,SystemClock.elapsedRealtime()); break;
+                case "high_beam": scene.state.setHighBeam(on); break;
+                case "front_fog": scene.state.setFrontFog(on); break;
+                case "rear_fog": scene.state.setRearFog(on); break;
+                case "turn_left": scene.state.setTurnLeft(on,SystemClock.elapsedRealtime()); break;
+                case "turn_right": scene.state.setTurnRight(on,SystemClock.elapsedRealtime()); break;
                 default: throw new IllegalArgumentException(lamp);
             }
         });
@@ -359,7 +382,7 @@ public final class CarPreviewView extends GLSurfaceView {
             wasMoving=moving;
             removeCallbacks(nextFrame);
             if(moving) postDelayed(nextFrame,16);
-            else if(state.areHazardsOn()) postDelayed(nextFrame,50);
+            else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(SystemClock.elapsedRealtime()));
         }
         private void draw(Mesh m,long now) {
             Material mat=m.material;
@@ -383,6 +406,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "HEADLIGHTS": return state.areHeadlightsOn();
                 case "PARKING_FRONT": case "PARKING_REAR": return state.areParkingLightsOn();
                 case "PLATE_LIGHT": return state.arePlateLightsOn();
+                case "HIGH_BEAM": return state.isHighBeamOn();
+                case "FOG_FRONT": return state.isFrontFogOn();
+                case "FOG_REAR": return state.isRearFogOn();
+                case "TURN_LEFT": return state.isLeftTurnLit(now);
+                case "TURN_RIGHT": return state.isRightTurnLit(now);
                 case "HAZARDS": return state.areHazardLampsLit(now);
                 default: return false;
             }

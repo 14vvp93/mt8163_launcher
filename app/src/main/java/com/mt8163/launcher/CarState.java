@@ -7,8 +7,9 @@ public final class CarState {
     }
 
     private int openPanels;
-    private boolean headlights, parkingLights, plateLights, hazards;
-    private long hazardsStartedAt;
+    private boolean headlights, parkingLights, plateLights, highBeam, frontFog, rearFog;
+    private boolean hazards, turnLeft, turnRight;
+    private long blinkStartedAt;
 
     public boolean isOpen(Panel panel) {
         return (openPanels & (1 << panel.ordinal())) != 0;
@@ -34,16 +35,51 @@ public final class CarState {
     public boolean arePlateLightsOn() { return plateLights; }
     public void setPlateLights(boolean on) { plateLights = on; }
 
-    public boolean areHazardsOn() { return hazards; }
+    public boolean isHighBeamOn() { return highBeam; }
+    public void setHighBeam(boolean on) { highBeam = on; }
+    public boolean isFrontFogOn() { return frontFog; }
+    public void setFrontFog(boolean on) { frontFog = on; }
+    public boolean isRearFogOn() { return rearFog; }
+    public void setRearFog(boolean on) { rearFog = on; }
 
-    /** Use a monotonic clock, e.g. SystemClock.elapsedRealtime(). */
+    public boolean areHazardsOn() { return hazards; }
+    public boolean isBlinking() { return hazards || turnLeft || turnRight; }
+
     public void setHazards(boolean on, long nowMs) {
-        if (on && !hazards) hazardsStartedAt = nowMs;
+        boolean active = isBlinking();
         hazards = on;
+        if (!active && isBlinking()) blinkStartedAt = nowMs;
     }
 
-    /** Both sides blink together: 500 ms on, 500 ms off. */
+    public void setTurnLeft(boolean on, long nowMs) {
+        boolean active = isBlinking();
+        turnLeft = on;
+        if (!active && isBlinking()) blinkStartedAt = nowMs;
+    }
+
+    public void setTurnRight(boolean on, long nowMs) {
+        boolean active = isBlinking();
+        turnRight = on;
+        if (!active && isBlinking()) blinkStartedAt = nowMs;
+    }
+
+    private boolean blinkOn(long nowMs) {
+        return Math.max(0L, nowMs - blinkStartedAt) % 1000L < 500L;
+    }
+
+    public boolean isLeftTurnLit(long nowMs) {
+        return (hazards || turnLeft) && blinkOn(nowMs);
+    }
+
+    public boolean isRightTurnLit(long nowMs) {
+        return (hazards || turnRight) && blinkOn(nowMs);
+    }
+
     public boolean areHazardLampsLit(long nowMs) {
-        return hazards && Math.max(0L, nowMs - hazardsStartedAt) % 1000L < 500L;
+        return hazards && blinkOn(nowMs);
+    }
+
+    public long nextBlinkDelay(long nowMs) {
+        return 500L - Math.max(0L, nowMs - blinkStartedAt) % 500L;
     }
 }

@@ -41,9 +41,15 @@ void main() {
     vec3 spec = env * fresnel;
     float coat = uCoat.x * (0.04 + 0.96 * edge);
     vec3 coatReflection = studio(reflected, uCoat.y) * coat;
-    vec3 linear = (base + spec) * (1.0 - coat) + coatReflection + uGlow;
+    vec3 linear = (base + spec) * (1.0 - coat) + coatReflection;
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = sqrt(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.35)));
+    float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
+    if (peak > 0.001) {
+        vec3 hue = uGlow / peak;
+        vec3 lamp = sqrt(hue) * (1.0 - exp(-peak * 1.1));
+        displayColor = mix(displayColor, lamp, min(1.0, peak * 0.8));
+    }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.48) : c.a;
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }

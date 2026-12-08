@@ -5,7 +5,7 @@
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center" android:padding="8dp" android:text="Mazda 3 BK · 3D DEMO"
+            android:gravity="center" android:padding="8dp" android:text="Mazda 3 BK · 32S Galaxy Gray"
             android:textColor="#FFFFFF" android:textSize="20sp" />
         <com.mt8163.launcher.CarPreviewView android:id="@+id/car_preview"
             android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
@@ -42,7 +42,19 @@
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
             <Switch android:id="@+id/headlights" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
-                android:text="Фари" android:textColor="#FFFFFF" android:showText="true"
+                android:text="Ближнє світло" android:textColor="#FFFFFF" android:showText="true"
+                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/high_beam" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="38dp"
+                android:text="Дальнє світло" android:textColor="#FFFFFF" android:showText="true"
+                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/front_fog" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="38dp"
+                android:text="Передні ПТФ" android:textColor="#FFFFFF" android:showText="true"
+                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/rear_fog" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="38dp"
+                android:text="Задня ПТФ" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
             <Switch android:id="@+id/parking" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
@@ -51,6 +63,14 @@
             <Switch android:id="@+id/plate" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Підсвітка номера" android:textColor="#FFFFFF" android:showText="true"
+                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/turn_left" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="38dp"
+                android:text="Лівий поворот" android:textColor="#FFFFFF" android:showText="true"
+                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/turn_right" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="38dp"
+                android:text="Правий поворот" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
             <Switch android:id="@+id/hazards" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"

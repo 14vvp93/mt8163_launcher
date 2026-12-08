@@ -51,21 +51,21 @@
       "on": [
         1,
         0.94,
-        0.82
+        0.81
       ],
-      "emissive_strength": 3,
-      "alpha_off": 0.24,
-      "alpha_on": 0.9
+      "emissive_strength": 5,
+      "alpha_off": 0.28,
+      "alpha_on": 1
     },
     "PARKING_FRONT": {
       "on": [
         1,
-        0.82,
-        0.56
+        0.87,
+        0.66
       ],
-      "emissive_strength": 1.2,
+      "emissive_strength": 3,
       "alpha_off": 0.3,
-      "alpha_on": 0.85
+      "alpha_on": 1
     },
     "PARKING_REAR": {
       "on": [
@@ -73,19 +73,9 @@
         0.025,
         0.012
       ],
-      "emissive_strength": 1.5,
+      "emissive_strength": 4,
       "alpha_off": 0.62,
-      "alpha_on": 0.95
-    },
-    "HAZARDS": {
-      "on": [
-        1,
-        0.31,
-        0.012
-      ],
-      "emissive_strength": 2,
-      "alpha_off": 0.58,
-      "alpha_on": 0.95
+      "alpha_on": 1
     },
     "PLATE_LIGHT": {
       "on": [
@@ -93,9 +83,59 @@
         0.95,
         0.85
       ],
-      "emissive_strength": 1.5,
+      "emissive_strength": 2.5,
       "alpha_off": 0.45,
-      "alpha_on": 0.95
+      "alpha_on": 1
+    },
+    "TURN_LEFT": {
+      "on": [
+        1,
+        0.24,
+        0.006
+      ],
+      "emissive_strength": 4.8,
+      "alpha_off": 1,
+      "alpha_on": 1
+    },
+    "TURN_RIGHT": {
+      "on": [
+        1,
+        0.24,
+        0.006
+      ],
+      "emissive_strength": 4.8,
+      "alpha_off": 1,
+      "alpha_on": 1
+    },
+    "HIGH_BEAM": {
+      "on": [
+        1,
+        0.95,
+        0.83
+      ],
+      "emissive_strength": 6,
+      "alpha_off": 1,
+      "alpha_on": 1
+    },
+    "FOG_FRONT": {
+      "on": [
+        1,
+        0.91,
+        0.66
+      ],
+      "emissive_strength": 4.5,
+      "alpha_off": 1,
+      "alpha_on": 1
+    },
+    "FOG_REAR": {
+      "on": [
+        1,
+        0.007,
+        0.004
+      ],
+      "emissive_strength": 5,
+      "alpha_off": 1,
+      "alpha_on": 1
     }
   }
 }

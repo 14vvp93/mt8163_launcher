@@ -4,3 +4,5 @@ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Graphite metallic paint, shortened antenna, per-mesh quadric decimation; derived from Res1n CC BY 4.0. Independent approximate panel rig, corrected plates, light materials and animation clips. V3: restored selected original outer skins, moved inner tail lamps to hatch, added original sculpted door cards and hatch liner. V4: original-resolution window seals with precision B-pillar cuts, remodeled cargo floor, wheel arch liners, threshold and latch, adjusted glazing. V5: revised graphite, metal, rubber and glass materials, independent emissive settings; original studio environment map provided separately.
 Studio map: original procedural artwork.
 V6: OpenGL ES 2.0 studio reflection renderer. Geometry unchanged from V5. GLSL tested in software Mesa GLES 2.0; Android build and device performance pending.
+
+V7: approximate digital Mazda 32S Galaxy Gray Mica; new lamp inserts and left/right indicators, stronger emissive rendering. Original V5 geometry is retained and upgraded at build time using tools/mazda_bk/upgrade_v7.py. No claim of a colorimetrically measured factory paint match.

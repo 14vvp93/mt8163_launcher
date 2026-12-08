@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 2
-        versionName '0.2.0-v6-preview'
+        versionCode 3
+        versionName '0.3.0-v7-preview'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -19,21 +19,31 @@ android {
 }
 def modelParts = fileTree('src/main/modelParts') { include 'mazda_bk.part*' }
 def generatedModel = layout.buildDirectory.file('generated/mazdaAssets/car/mazda_bk.glb')
+def upgradeMazdaScript = rootProject.file('tools/mazda_bk/upgrade_v7.py')
 def assembleMazda = tasks.register('assembleMazdaModel') {
     inputs.files(modelParts)
+    inputs.file(upgradeMazdaScript)
     outputs.file(generatedModel)
     doLast {
         def parts = modelParts.files.sort { it.name }
         if (parts.size() != 15) throw new GradleException('Missing Mazda GLB parts')
         def output = generatedModel.get().asFile
         output.parentFile.mkdirs()
-        output.withOutputStream { stream -> parts.each { part ->
+        def source = new File(temporaryDir, 'mazda_v5.glb')
+        source.withOutputStream { stream -> parts.each { part ->
             part.withInputStream { input -> stream << input }
         } }
-        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(output.bytes).encodeHex().toString()
+        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(source.bytes).encodeHex().toString()
         if (actual != '1ed43d9c50f3ac50ff650295ebb9c620e9008580e77b24337ce8b5ed6b15ca8a') {
             output.delete()
             throw new GradleException('Mazda GLB checksum mismatch')
+        }
+        project.exec {
+            commandLine 'python3', upgradeMazdaScript.absolutePath, source.absolutePath, output.absolutePath
+        }
+        if (!output.isFile() || output.length() != 5627612L) {
+            output.delete()
+            throw new GradleException('Invalid V7 Mazda GLB')
         }
     }
 }
