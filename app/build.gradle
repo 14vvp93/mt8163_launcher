@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 14
-        versionName '0.14.0-v18-wheel-reverse'
+        versionCode 15
+        versionName '0.15.0-v19-paint-struts'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

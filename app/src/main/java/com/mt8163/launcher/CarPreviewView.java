@@ -485,7 +485,8 @@ public final class CarPreviewView extends GLSurfaceView {
             draw(m,now);
         }
         private void drawStruts(long now) {
-            if(hatch==null) return;
+            // Struts are concealed in the hatch jambs when closed.
+            if(hatch==null || hatch.progress<=.06f) return;
             float t=hatch.progress*hatch.progress*(3-2*hatch.progress);
             double a=Math.toRadians(hatch.angle*t);
             // BK hatchback BP4K-type: rod on body, fixed-length barrel on hatch.
