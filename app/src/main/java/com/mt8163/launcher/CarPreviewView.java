@@ -29,7 +29,11 @@ import javax.microedition.khronos.opengles.GL10;
 /** V8 restored original exterior and optics; GLES2 reflections and soft light halos. */
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
-    private float lastX;
+    private float lastX, downX, downY;
+    private boolean dragging;
+    private static final CarState SHARED_STATE = new CarState();
+    static CarState sharedState() { return SHARED_STATE; }
+    private boolean homeMode;
     private final Runnable nextFrame=this::requestRender;
 
     @Override public void onPause() {
@@ -45,7 +49,8 @@ public final class CarPreviewView extends GLSurfaceView {
         scene = new Scene(context.getApplicationContext());
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
-        setPreserveEGLContextOnPause(true);
+        // Only the visible screen needs a GL context on the MT8163.
+        setPreserveEGLContextOnPause(false);
     }
 
     /** Prefer 2x MSAA on mobile; preserve a non-MSAA fallback for MT8163. */
@@ -64,12 +69,14 @@ public final class CarPreviewView extends GLSurfaceView {
         throw new IllegalStateException("No GLES2 EGL configuration");
     }
 
+    void setHomeMode() { homeMode=true; }
+
     public void setPanel(CarState.Panel panel, boolean open) {
-        queueEvent(() -> scene.state.setOpen(panel, open));
+        SHARED_STATE.setOpen(panel, open);
         requestRender();
     }
     public void setLamp(String lamp, boolean on) {
-        queueEvent(() -> {
+        {
             switch(lamp) {
                 case "headlights": scene.state.setHeadlights(on); break;
                 case "parking": scene.state.setParkingLights(on); break;
@@ -82,18 +89,23 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "turn_right": scene.state.setTurnRight(on,SystemClock.elapsedRealtime()); break;
                 default: throw new IllegalArgumentException(lamp);
             }
-        });
+        }
         requestRender();
     }
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch(event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: lastX=event.getX(); return true;
+            case MotionEvent.ACTION_DOWN:
+                lastX=downX=event.getX(); downY=event.getY(); dragging=false; return true;
             case MotionEvent.ACTION_MOVE:
-                final float d=(event.getX()-lastX)*360f/Math.max(1,getWidth());
-                lastX=event.getX();
-                queueEvent(() -> scene.yaw=(scene.yaw+d)%360f);
-                requestRender(); return true;
-            case MotionEvent.ACTION_UP: performClick(); return true;
+                if(!dragging && Math.hypot(event.getX()-downX,event.getY()-downY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) dragging=true;
+                if(dragging) {
+                    SHARED_STATE.rotate((event.getX()-lastX)*360f/Math.max(1,getWidth()));
+                    requestRender();
+                }
+                lastX=event.getX(); return true;
+            case MotionEvent.ACTION_UP:
+                if(!dragging) performClick(); return true;
+            case MotionEvent.ACTION_CANCEL: dragging=false; return true;
             default: return true;
         }
     }
@@ -247,7 +259,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     private final class Scene implements Renderer {
         final Context context;
-        final CarState state=new CarState();
+        final CarState state=SHARED_STATE;
         final List<Group> groups=new ArrayList<>();
         final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>(), halos=new ArrayList<>();
         final Mesh[] struts=new Mesh[4];
@@ -387,13 +399,14 @@ public final class CarPreviewView extends GLSurfaceView {
         @Override public void onSurfaceChanged(GL10 gl,int width,int height) {
             GLES20.glViewport(0,0,width,height);
             float aspect=(float)width/Math.max(1,height);
-            float half=Math.max(2.9f,1.75f*aspect);
+            float half=homeMode?Math.max(2.45f,1.14f*aspect):Math.max(2.9f,1.75f*aspect);
             Matrix.orthoM(projection,0,-half,half,-half/aspect,half/aspect,.1f,30f);
             Matrix.setLookAtM(camera,0,0,1.85f,7,0,.8f,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
         }
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
+            yaw=state.getYaw();
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=false;

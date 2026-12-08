@@ -7,6 +7,7 @@ import android.widget.CompoundButton;
 
 public final class CarPreviewActivity extends Activity {
     private CarPreviewView car;
+    private boolean syncing;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -36,15 +37,38 @@ public final class CarPreviewActivity extends Activity {
     }
 
     private void panel(int id, CarState.Panel panel) {
-        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> car.setPanel(panel,checked));
+        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setPanel(panel,checked); });
     }
 
     private void lamp(int id, String lamp) {
-        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> car.setLamp(lamp,checked));
+        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setLamp(lamp,checked); });
+    }
+
+    private void checked(int id,boolean on) { ((CompoundButton)findViewById(id)).setChecked(on); }
+
+    private void syncControls() {
+        CarState s=CarPreviewView.sharedState();
+        syncing=true;
+        try {
+            checked(R.id.front_left,s.isOpen(CarState.Panel.FRONT_LEFT));
+            checked(R.id.front_right,s.isOpen(CarState.Panel.FRONT_RIGHT));
+            checked(R.id.rear_left,s.isOpen(CarState.Panel.REAR_LEFT));
+            checked(R.id.rear_right,s.isOpen(CarState.Panel.REAR_RIGHT));
+            checked(R.id.trunk,s.isOpen(CarState.Panel.TRUNK));
+            checked(R.id.headlights,s.areHeadlightsOn());
+            checked(R.id.parking,s.areParkingLightsOn());
+            checked(R.id.high_beam,s.isHighBeamOn());
+            checked(R.id.front_fog,s.isFrontFogOn());
+            checked(R.id.rear_fog,s.isRearFogOn());
+            checked(R.id.turn_left,s.isTurnLeftOn());
+            checked(R.id.turn_right,s.isTurnRightOn());
+            checked(R.id.hazards,s.areHazardsOn());
+        } finally { syncing=false; }
     }
 
     @Override protected void onResume() {
         super.onResume();
+        syncControls();
         car.onResume();
         car.requestRender();
         immersive();

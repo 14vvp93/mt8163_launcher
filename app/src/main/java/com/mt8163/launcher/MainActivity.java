@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", new Locale("uk", "UA"));
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
+    private CarPreviewView car;
     private TextView clock, date, speed, rpm;
     private long startedAt;
     private long displayedMinute = -1;
@@ -55,6 +56,8 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         FrameLayout screen = findViewById(R.id.screen);
         View design = findViewById(R.id.design);
+        car=findViewById(R.id.car_demo);
+        car.setHomeMode();
         screen.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float density = getResources().getDisplayMetrics().density;
             float scale = Math.min((r - l) / (1280f * density), (b - t) / (720f * density));
@@ -64,6 +67,13 @@ public final class MainActivity extends Activity {
             design.setScaleY(scale);
             design.setTranslationX(((r - l) - 1280f * density * scale) / 2f);
             design.setTranslationY(((b - t) - 720f * density * scale) / 2f);
+            // SurfaceView stays outside the scaled design so its physical surface matches its viewport.
+            float unit=density*scale;
+            FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)car.getLayoutParams();
+            p.width=Math.max(1,Math.round(500*unit)); p.height=Math.max(1,Math.round(260*unit));
+            p.leftMargin=Math.round(design.getTranslationX()+390*unit);
+            p.topMargin=Math.round(design.getTranslationY()+146*unit);
+            car.setLayoutParams(p);
         });
         speedNeedle = findViewById(R.id.speed_needle);
         rpmNeedle = findViewById(R.id.rpm_needle);
@@ -76,7 +86,8 @@ public final class MainActivity extends Activity {
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
         rpm = findViewById(R.id.rpm);
-        findViewById(R.id.car_demo).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
+        car.setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
+        findViewById(R.id.demo_badge).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.phone).setOnClickListener(v -> open(new Intent(Intent.ACTION_DIAL)));
         findViewById(R.id.bluetooth).setOnClickListener(v -> open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
         findViewById(R.id.navigation).setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))));
@@ -114,6 +125,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        car.onResume(); car.requestRender();
         immersive();
         startedAt = SystemClock.elapsedRealtime();
         displayedMinute = -1;
@@ -123,6 +135,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         handler.removeCallbacks(demoTick);
+        car.onPause();
         super.onPause();
     }
 

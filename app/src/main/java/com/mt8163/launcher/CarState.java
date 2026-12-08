@@ -10,55 +10,61 @@ public final class CarState {
     private boolean headlights, parkingLights, highBeam, frontFog, rearFog;
     private boolean hazards, turnLeft, turnRight;
     private long blinkStartedAt;
+    private float yaw=-35f;
 
-    public boolean isOpen(Panel panel) {
+    public synchronized float getYaw() { return yaw; }
+    public synchronized void rotate(float delta) { yaw=(yaw+delta)%360f; }
+    public synchronized boolean isTurnLeftOn() { return turnLeft; }
+    public synchronized boolean isTurnRightOn() { return turnRight; }
+
+    public synchronized boolean isOpen(Panel panel) {
         return (openPanels & (1 << panel.ordinal())) != 0;
     }
 
-    public void setOpen(Panel panel, boolean open) {
+    public synchronized void setOpen(Panel panel, boolean open) {
         int bit = 1 << panel.ordinal();
         openPanels = open ? openPanels | bit : openPanels & ~bit;
     }
 
-    public void setAllDoorsOpen(boolean open) {
+    public synchronized void setAllDoorsOpen(boolean open) {
         for (Panel panel : Panel.values()) {
             if (panel != Panel.TRUNK) setOpen(panel, open);
         }
     }
 
-    public boolean areHeadlightsOn() { return headlights; }
-    public void setHeadlights(boolean on) { headlights = on; }
+    public synchronized boolean areHeadlightsOn() { return headlights; }
+    public synchronized void setHeadlights(boolean on) { headlights = on; }
 
-    public boolean areParkingLightsOn() { return parkingLights; }
-    public void setParkingLights(boolean on) { parkingLights = on; }
+    public synchronized boolean areParkingLightsOn() { return parkingLights; }
+    public synchronized void setParkingLights(boolean on) { parkingLights = on; }
 
-    public boolean arePlateLightsOn() { return parkingLights; }
+    public synchronized boolean arePlateLightsOn() { return parkingLights; }
     /** Compatibility alias: plate lighting always follows position lamps. */
-    public void setPlateLights(boolean on) { setParkingLights(on); }
+    public synchronized void setPlateLights(boolean on) { setParkingLights(on); }
 
-    public boolean isHighBeamOn() { return highBeam; }
-    public void setHighBeam(boolean on) { highBeam = on; }
-    public boolean isFrontFogOn() { return frontFog; }
-    public void setFrontFog(boolean on) { frontFog = on; }
-    public boolean isRearFogOn() { return rearFog; }
-    public void setRearFog(boolean on) { rearFog = on; }
+    public synchronized boolean isHighBeamOn() { return highBeam; }
+    public synchronized void setHighBeam(boolean on) { highBeam = on; }
+    public synchronized boolean isFrontFogOn() { return frontFog; }
+    public synchronized void setFrontFog(boolean on) { frontFog = on; }
+    public synchronized boolean isRearFogOn() { return rearFog; }
+    public synchronized void setRearFog(boolean on) { rearFog = on; }
 
-    public boolean areHazardsOn() { return hazards; }
-    public boolean isBlinking() { return hazards || turnLeft || turnRight; }
+    public synchronized boolean areHazardsOn() { return hazards; }
+    public synchronized boolean isBlinking() { return hazards || turnLeft || turnRight; }
 
-    public void setHazards(boolean on, long nowMs) {
+    public synchronized void setHazards(boolean on, long nowMs) {
         boolean active = isBlinking();
         hazards = on;
         if (!active && isBlinking()) blinkStartedAt = nowMs;
     }
 
-    public void setTurnLeft(boolean on, long nowMs) {
+    public synchronized void setTurnLeft(boolean on, long nowMs) {
         boolean active = isBlinking();
         turnLeft = on;
         if (!active && isBlinking()) blinkStartedAt = nowMs;
     }
 
-    public void setTurnRight(boolean on, long nowMs) {
+    public synchronized void setTurnRight(boolean on, long nowMs) {
         boolean active = isBlinking();
         turnRight = on;
         if (!active && isBlinking()) blinkStartedAt = nowMs;
@@ -68,19 +74,19 @@ public final class CarState {
         return Math.max(0L, nowMs - blinkStartedAt) % 1000L < 500L;
     }
 
-    public boolean isLeftTurnLit(long nowMs) {
+    public synchronized boolean isLeftTurnLit(long nowMs) {
         return (hazards || turnLeft) && blinkOn(nowMs);
     }
 
-    public boolean isRightTurnLit(long nowMs) {
+    public synchronized boolean isRightTurnLit(long nowMs) {
         return (hazards || turnRight) && blinkOn(nowMs);
     }
 
-    public boolean areHazardLampsLit(long nowMs) {
+    public synchronized boolean areHazardLampsLit(long nowMs) {
         return hazards && blinkOn(nowMs);
     }
 
-    public long nextBlinkDelay(long nowMs) {
+    public synchronized long nextBlinkDelay(long nowMs) {
         return 500L - Math.max(0L, nowMs - blinkStartedAt) % 500L;
     }
 }
