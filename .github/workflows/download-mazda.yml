@@ -1,0 +1,69 @@
+name: Download Mazda BK model
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Mazda BK model'
+        type: choice
+        required: true
+        default: Nieve5677
+        options:
+          - Nieve5677
+          - Res1n
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download via official Sketchfab API
+        env:
+          MODEL: ${{ inputs.model }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$MODEL" in
+            Nieve5677) uid=ea264d5e511545cf96e63790b3031568 ;;
+            Res1n) uid=7d3ac0221bfa479eb920bd2c83417986 ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p mazda-model
+          api="https://api.sketchfab.com/v3/models/$uid"
+          curl --fail --silent --show-error --retry 2 "$api" -o "$RUNNER_TEMP/model.json"
+          jq '{name, uid, viewerUrl, user: {username: .user.username, displayName: .user.displayName}, license, isDownloadable}' "$RUNNER_TEMP/model.json" > mazda-model/attribution.json
+          cat mazda-model/attribution.json
+          if [ -z "$SKETCHFAB_TOKEN" ]; then
+            echo "::error::Set the SKETCHFAB_OAUTH_TOKEN Actions secret with your own valid Sketchfab OAuth access token."
+            exit 1
+          fi
+          if ! jq -e '.license.url // "" | test("^https?://creativecommons[.]org/(licenses/by/|publicdomain/zero/)")' "$RUNNER_TEMP/model.json" >/dev/null; then
+            echo "::error::License not verified as CC BY or CC0. No model will be redistributed in a public repository artifact."
+            exit 1
+          fi
+          if ! jq -e '.isDownloadable == true' "$RUNNER_TEMP/model.json" >/dev/null; then
+            echo "::error::The model is not marked as downloadable."
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 2 \
+            -H "Authorization: Bearer $SKETCHFAB_TOKEN" \
+            "$api/download" -o "$RUNNER_TEMP/download.json"
+          url=$(jq -r '.glb.url // empty' "$RUNNER_TEMP/download.json")
+          if [ -n "$url" ]; then
+            curl --fail --silent --show-error --location --retry 2 --proto '=https' "$url" -o mazda-model/mazda_bk.glb
+            python3 -c 'import sys; assert open(sys.argv[1], "rb").read(4) == b"glTF", "Invalid GLB"' mazda-model/mazda_bk.glb
+          else
+            url=$(jq -er '.gltf.url' "$RUNNER_TEMP/download.json")
+            curl --fail --silent --show-error --location --retry 2 --proto '=https' "$url" -o mazda-model/mazda_bk_gltf.zip
+            unzip -tq mazda-model/mazda_bk_gltf.zip
+          fi
+      - name: Upload model and attribution
+        uses: actions/upload-artifact@v6
+        with:
+          name: mazda-bk-${{ inputs.model }}
+          path: mazda-model/
+          if-no-files-found: error
+          retention-days: 7
