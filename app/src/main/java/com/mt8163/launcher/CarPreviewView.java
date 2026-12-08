@@ -33,7 +33,7 @@ public final class CarPreviewView extends GLSurfaceView {
     private boolean dragging;
     private static final CarState SHARED_STATE = new CarState();
     static CarState sharedState() { return SHARED_STATE; }
-    private boolean homeMode;
+    private volatile boolean homeMode;
     private final Runnable nextFrame=this::requestRender;
 
     @Override public void onPause() {
@@ -69,7 +69,12 @@ public final class CarPreviewView extends GLSurfaceView {
         throw new IllegalStateException("No GLES2 EGL configuration");
     }
 
-    void setHomeMode() { homeMode=true; }
+    void setHomeMode() {
+        homeMode=true;
+        // Transparent, premultiplied RGBA surface above the original dashboard artwork.
+        setZOrderOnTop(true);
+        getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
+    }
 
     public void setPanel(CarState.Panel panel, boolean open) {
         SHARED_STATE.setOpen(panel, open);
@@ -264,6 +269,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>(), halos=new ArrayList<>();
         final Mesh[] struts=new Mesh[4];
         Group hatch;
+        Mesh groundShadow;
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
         final float[] zero=new float[3];
         float yaw=-35;
@@ -271,11 +277,11 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, texture, studio;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, texture, studio;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
-            GLES20.glClearColor(.035f,.035f,.045f,1);
+            GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=GLES20.glCreateProgram();
@@ -296,8 +302,8 @@ public final class CarPreviewView extends GLSurfaceView {
             glowUniform=uniform("uGlow"); metalUniform=uniform("uMetal"); roughUniform=uniform("uRough");
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
-            haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass");
-            groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null;
+            haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow");
+            groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
@@ -312,6 +318,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
                     Group group=new Group(node,panels); groups.add(group);
+                    if(group.panel!=null && state.isOpen(group.panel)) group.progress=1f;
                     if(group.panel==CarState.Panel.TRUNK) hatch=group;
                     JSONArray kids=node.getJSONArray("children");
                     for(int k=0;k<kids.length();k++) {
@@ -322,6 +329,11 @@ public final class CarPreviewView extends GLSurfaceView {
                             (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
                         }
                     }
+                }
+                if(homeMode) {
+                    JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
+                    Material shadowMat=new Material(new JSONObject("{\"name\":\"GROUND_SHADOW\"}"),lights,null);
+                    groundShadow=shadowMesh(new Group(bodyNode,panels),shadowMat);
                 }
                 if(hatch!=null) {
                     JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
@@ -336,6 +348,31 @@ public final class CarPreviewView extends GLSurfaceView {
             wasMoving=false;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+        }
+        private Mesh shadowMesh(Group group, Material material) {
+            FloatBuffer v=ByteBuffer.allocateDirect(4*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            ShortBuffer idx=ByteBuffer.allocateDirect(6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+            for(int i=0;i<4;i++) {
+                float u=(i&1)==0?0:1, w=i<2?0:1;
+                v.put((2*u-1)*2.33f).put(.012f).put((2*w-1)*1.02f);
+                v.put(0).put(1).put(0).put(u).put(w);
+            }
+            idx.put((short)0).put((short)1).put((short)2).put((short)2).put((short)1).put((short)3);
+            v.flip(); idx.flip();
+            return new Mesh(group,material,v,idx,new float[]{0,.012f,0});
+        }
+        private void drawGroundShadow(long now) {
+            if(groundShadow==null) return;
+            Group g=groundShadow.group;
+            Matrix.setIdentityM(g.model,0);
+            Matrix.rotateM(g.model,0,yaw-90,0,1,0);
+            Matrix.multiplyMM(g.mvp,0,vp,0,g.model,0);
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA);
+            GLES20.glDepthMask(false);
+            draw(groundShadow,now);
+            GLES20.glDepthMask(true);
+            GLES20.glDisable(GLES20.GL_BLEND);
         }
         // Unit-length cylinder along local Y; two sliding pieces per hatch support.
         private Mesh cylinder(Group group,Material material,float radius) {
@@ -399,9 +436,13 @@ public final class CarPreviewView extends GLSurfaceView {
         @Override public void onSurfaceChanged(GL10 gl,int width,int height) {
             GLES20.glViewport(0,0,width,height);
             float aspect=(float)width/Math.max(1,height);
-            float half=homeMode?Math.max(2.45f,1.14f*aspect):Math.max(2.9f,1.75f*aspect);
+            // Home rectangle: (350,146)-(930,414) in the 1280x720 artwork.
+            // Platform centre (640,363), 110 pixels/metre, pitch atan(1.05/7).
+            // Centre of the ground projects onto the centre of the ellipse at every yaw.
+            float half=homeMode?580f/(2f*110f):Math.max(2.9f,1.75f*aspect);
+            float target=homeMode?.763f:.8f;
             Matrix.orthoM(projection,0,-half,half,-half/aspect,half/aspect,.1f,30f);
-            Matrix.setLookAtM(camera,0,0,1.85f,7,0,.8f,0,0,1,0);
+            Matrix.setLookAtM(camera,0,0,target+1.05f,7,0,target,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
         }
         @Override public void onDrawFrame(GL10 gl) {
@@ -410,6 +451,7 @@ public final class CarPreviewView extends GLSurfaceView {
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=false;
+            GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             GLES20.glUseProgram(program);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
@@ -438,6 +480,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 Matrix.multiplyMM(g.mvp,0,vp,0,g.model,0);
             }
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
+            if(homeMode) drawGroundShadow(now);
             for(Mesh mesh:opaque) draw(mesh,now);
             drawStruts(now);
             for(Mesh mesh:transparent) {
@@ -445,11 +488,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 mesh.depth=camera[2]*mesh.worldCenter[0]+camera[6]*mesh.worldCenter[1]+camera[10]*mesh.worldCenter[2]+camera[14];
             }
             Collections.sort(transparent,(a,b)->Float.compare(a.depth,b.depth));
-            GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
+            GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glDepthMask(false);
             for(Mesh mesh:transparent) draw(mesh,now);
             // Additive local light spill: no framebuffer, blur or extra textures.
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE);
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE,GLES20.GL_ONE);
             for(Mesh mesh:halos) draw(mesh,now);
             GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal); GLES20.glDisableVertexAttribArray(uv);
@@ -465,6 +508,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
             boolean lampOn=lit(mat.name,now);
             if(mat.halo && !lampOn) return;
+            GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
             GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
             GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);

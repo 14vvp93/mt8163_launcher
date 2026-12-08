@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
         View design = findViewById(R.id.design);
         car=findViewById(R.id.car_demo);
         car.setHomeMode();
+        ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
         screen.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float density = getResources().getDisplayMetrics().density;
             float scale = Math.min((r - l) / (1280f * density), (b - t) / (720f * density));
@@ -70,8 +71,8 @@ public final class MainActivity extends Activity {
             // SurfaceView stays outside the scaled design so its physical surface matches its viewport.
             float unit=density*scale;
             FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)car.getLayoutParams();
-            p.width=Math.max(1,Math.round(500*unit)); p.height=Math.max(1,Math.round(260*unit));
-            p.leftMargin=Math.round(design.getTranslationX()+390*unit);
+            p.width=Math.max(1,Math.round(580*unit)); p.height=Math.max(1,Math.round(268*unit));
+            p.leftMargin=Math.round(design.getTranslationX()+350*unit);
             p.topMargin=Math.round(design.getTranslationY()+146*unit);
             car.setLayoutParams(p);
         });

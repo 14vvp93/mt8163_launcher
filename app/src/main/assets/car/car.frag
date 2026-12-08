@@ -13,6 +13,7 @@ uniform float uTextured;
 uniform float uHalo;
 uniform float uBodyPaint;
 uniform float uWindowGlass;
+uniform float uGroundShadow;
 
 vec3 studio(vec3 dir, float rough) {
     vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
@@ -24,6 +25,12 @@ vec3 studio(vec3 dir, float rough) {
 }
 
 void main() {
+    if (uGroundShadow > 0.5) {
+        vec2 p=abs(vUv*2.0-1.0);
+        float falloff=(1.0-smoothstep(0.62,1.0,p.x))*(1.0-smoothstep(0.55,1.0,p.y));
+        gl_FragColor=vec4(0.0,0.0,0.0,0.76*falloff);
+        return;
+    }
     if (uHalo > 0.5) {
         float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
         if (peak < 0.001) discard;
