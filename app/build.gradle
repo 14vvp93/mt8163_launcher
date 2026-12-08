@@ -2,10 +2,10 @@ plugins {
     id 'com.android.application'
 }
 android {
-    namespace 'ua.mt8163.launcher'
+    namespace 'com.mt8163.launcher'
     compileSdk 34
     defaultConfig {
-        applicationId 'ua.mt8163.launcher'
+        applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
         versionCode 1

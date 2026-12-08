@@ -1,4 +1,4 @@
-package ua.mt8163.launcher;
+package com.mt8163.launcher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
