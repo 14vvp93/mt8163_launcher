@@ -9,14 +9,44 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - name: Cache Blender
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/blender-4.2.23
+          key: blender-4.2.23-linux-x64-v1
       - name: Install Blender
+        env:
+          VERSION: 4.2.23
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender
-          blender --version
+          set -euo pipefail
+          dir="$HOME/.cache/blender-$VERSION"
+          file="blender-$VERSION-linux-x64.tar.xz"
+          if [ ! -x "$dir/blender" ]; then
+            work=$(mktemp -d)
+            cd "$work"
+            ok=0
+            for base in https://download.blender.org/release/Blender4.2 https://ftp.blender.org/release/Blender4.2; do
+              rm -f "$file" checksums.txt
+              if curl -fLsS --connect-timeout 20 --max-time 60 "$base/blender-$VERSION.sha256" -o checksums.txt &&
+                 curl -fL --connect-timeout 20 --max-time 600 --speed-limit 10240 --speed-time 60 "$base/$file" -o "$file" &&
+                 awk -v f="$file" '$2 == f || $2 == "*" f {print; found=1} END {if (!found) exit 1}' checksums.txt | sha256sum -c -; then
+                ok=1
+                break
+              fi
+            done
+            if [ "$ok" != 1 ]; then
+              echo "::error::Failed to download or verify the official Blender archive"
+              exit 1
+            fi
+            mkdir -p "$dir"
+            tar -xJf "$file" -C "$dir" --strip-components=1
+            rm -rf "$work"
+          fi
+          "$dir/blender" --version
+          echo "$dir" >> "$GITHUB_PATH"
       - name: Generate GLB, BLEND and previews
         run: |
           python3 -m py_compile tools/mazda_bk/create_model.py
