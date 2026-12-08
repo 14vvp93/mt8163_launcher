@@ -290,7 +290,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
                 Material[] mats=new Material[materials.length()];
                 for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights,settings.optJSONObject("paint"));
-                texture=uploadTexture(g.bitmap(),false);
+                texture=uploadTexture(UaPlateTexture.create(),false);
                 byte[] env=read(context,"car/studio.png");
                 studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");

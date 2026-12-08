@@ -64,6 +64,8 @@ void main() {
     vec3 base = c.rgb * diffuse * (1.0 - uMetal * 0.60);
     float specWeight = mix(0.62, 0.16, uRough * uRough);
     vec3 spec = env * fresnel * specWeight * mix(1.0, 0.60, uBodyPaint);
+    // The only textured material in V8 is the plate. Keep printed black glyphs black.
+    if (uTextured > 0.5) spec *= c.rgb;
     float coat = uCoat.x * (0.02 + 0.24 * edge);
     vec3 coatReflection = studio(reflected, uCoat.y) * coat;
     vec3 linear = (base + spec) * (1.0 - coat) + coatReflection;
