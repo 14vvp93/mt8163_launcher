@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MT8163 Launcher</string>
+    <string name="phone">Телефон</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="navigation">Навігація</string>
+    <string name="music">Музика</string>
+    <string name="apps">Додатки</string>
+    <string name="settings">Налаштування</string>
+    <string name="demo">DEMO</string>
+    <string name="app_unavailable">Застосунок недоступний</string>
+</resources>

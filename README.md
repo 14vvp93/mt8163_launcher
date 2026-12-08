@@ -1,6 +1,20 @@
 # MT8163 Launcher
 
-Android 9 (API 28), Java, landscape 1280×720. Native Android Views, PNG assets in `drawable-nodpi`, demo telemetry only; no CANBUS access.
+Демо Android Launcher для MT8163, Android 9 (API 28), 1280×720, Java. Без Kotlin, WebView, AndroidX і CANBUS.
 
-## Build
-JDK 17, Gradle 8.7, Android SDK 34. Run `gradle assembleDebug` or import into Android Studio.
+## Збірка
+JDK 17, Android SDK 34, Gradle 8.7, Android Gradle Plugin 8.5.2.
+Відкрийте каталог у Android Studio або виконайте `gradle assembleDebug` із встановленим Gradle.
+APK: `app/build/outputs/apk/debug/app-debug.apk`.
+GitHub Actions також налаштовано для збірки debug APK.
+
+## Архітектура
+- `res/drawable-nodpi/` — незалежні WebP/PNG ресурси з референсу (1280×720), стрілка PNG з прозорістю.
+- `res/layout/activity_main.xml` — координати, шари, розміри та шрифти.
+- `MainActivity.java` — масштабування, демо-стрілки та показники, локальний годинник, запуск застосунків.
+- Швидкість і RPM синтетичні, інші показники та верхні індикатори статичні. CANBUS не підключається.
+- Телефон, Bluetooth, навігація, музика й налаштування використовують стандартні Android Intent; на конкретній магнітолі може знадобитися адаптація до заводських застосунків.
+- Верхні навігаційні піктограми є частиною референсу, а не системними кнопками.
+- Для використання як основного лаунчера виберіть MT8163 Launcher у налаштуваннях домашнього застосунку.
+
+Початковий прототип: растровий референс розділено на шари; очищені ділянки та системний шрифт можуть незначно відрізнятися від оригіналу. Перевірка на фізичній магнітолі необхідна.
