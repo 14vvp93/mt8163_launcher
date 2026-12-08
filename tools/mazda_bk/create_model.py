@@ -154,9 +154,12 @@ for name in ("Bonnet and front structure","Front bumper","Rear bumper"):
         cutter=bpy.context.object
         mod=obj.modifiers.new("Wheel opening","BOOLEAN")
         mod.object=cutter; mod.operation="DIFFERENCE"
+        cutter.select_set(False)
+        obj.select_set(True)
         bpy.context.view_layer.objects.active=obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(cutter,do_unlink=True)
+        obj.select_set(False)
 
 # Cabin roof, windshield, fixed pillars and rear quarter panels.
 loft("Roof",[(-.31,.56,1.36,1.40,1.42),(-.06,.68,1.40,1.43,1.456),
@@ -326,6 +329,8 @@ meta={"model":"Mazda3 BK-inspired original procedural prototype",
       "panels":panels,"light_materials":lights,
       "light_controls":{"headlights":["HEADLIGHTS"],"parking":["PARKING_FRONT","PARKING_REAR"],
           "plate":["PLATE_LIGHT"],"hazards":["HAZARDS"]},
+      "emission_on_rgb":{"HEADLIGHTS":[1,.92,.72],"PARKING_FRONT":[1,.86,.58],
+          "PARKING_REAR":[1,.025,.012],"PLATE_LIGHT":[1,.96,.83],"HAZARDS":[1,.32,.008]},
       "door_transition_ms":450,"hazard_on_ms":500,"hazard_off_ms":500}
 (OUT/"car_states.json").write_text(json.dumps(meta,indent=2),encoding="utf8")
 
