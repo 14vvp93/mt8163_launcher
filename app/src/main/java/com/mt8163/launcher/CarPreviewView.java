@@ -110,12 +110,14 @@ public final class CarPreviewView extends GLSurfaceView {
         final float metal, rough, coat, coatRough;
         final String name;
         final boolean blend, textured, halo;
-        Material(JSONObject j, JSONObject lights) throws Exception {
+        Material(JSONObject j, JSONObject lights, JSONObject paint) throws Exception {
             String materialName=j.optString("name");
             halo=materialName.endsWith("_HALO");
             name=halo?materialName.substring(0,materialName.length()-5):materialName;
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
+            boolean bodyPaint = "carpaint".equalsIgnoreCase(materialName) && paint != null;
+            if(bodyPaint) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
             color=c==null?new float[]{1,1,1,1}:vec(c,4);
             metal=(float)p.optDouble("metallicFactor",0);
@@ -123,7 +125,7 @@ public final class CarPreviewView extends GLSurfaceView {
             blend="BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
             JSONObject ext=j.optJSONObject("extensions");
-            JSONObject cc=ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
+            JSONObject cc=bodyPaint?paint:ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
             coat=cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
             coatRough=cc==null?.2f:(float)cc.optDouble("clearcoatRoughnessFactor",.2);
             JSONObject lamp=lights.optJSONObject(name);
@@ -286,7 +288,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 JSONObject panels=settings.getJSONObject("panels"), lights=settings.getJSONObject("lights");
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
                 Material[] mats=new Material[materials.length()];
-                for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights);
+                for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights,settings.optJSONObject("paint"));
                 texture=uploadTexture(g.bitmap(),false);
                 byte[] env=read(context,"car/studio.png");
                 studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);

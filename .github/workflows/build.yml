@@ -1,6 +1,8 @@
 name: Android debug APK
 on:
   workflow_dispatch:
+  push:
+    branches: [v9-paint-preview]
 permissions:
   contents: read
 jobs:
