@@ -3,10 +3,10 @@
 Демо Android Launcher для MT8163, Android 9 (API 28), 1280×720, Java. Без Kotlin, WebView, AndroidX і CANBUS.
 
 ## Збірка
-JDK 17, Android SDK 34, Gradle 8.7, Android Gradle Plugin 8.5.2.
+JDK 17, Android SDK 28, Build Tools 34.0.0, Gradle 8.7, Android Gradle Plugin 8.5.2.
 Відкрийте каталог у Android Studio або виконайте `gradle assembleDebug` із встановленим Gradle.
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
-GitHub Actions також налаштовано для збірки debug APK.
+GitHub Actions налаштовано для ручної збірки debug APK (Actions → Android debug APK → Run workflow).
 
 ## Архітектура
 - `res/drawable-nodpi/` — незалежні WebP/PNG ресурси з референсу (1280×720), стрілка PNG з прозорістю.
