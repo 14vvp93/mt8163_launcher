@@ -24,10 +24,17 @@ import java.util.List;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** Dedicated GLB V2 viewer: indexed meshes, one texture, independently animated hinges. */
+/** GLB V5 geometry with V6 studio reflections, indexed meshes and independent controls. */
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX;
+    private final Runnable nextFrame=this::requestRender;
+
+    @Override public void onPause() {
+        removeCallbacks(nextFrame);
+        super.onPause();
+        removeCallbacks(nextFrame);
+    }
 
     public CarPreviewView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -76,11 +83,11 @@ public final class CarPreviewView extends GLSurfaceView {
     }
 
     private static final class Material {
-        final float[] color, glow;
-        final float metal, rough;
+        final float[] color, onColor, glow;
+        final float metal, rough, coat, coatRough;
         final String name;
         final boolean blend, textured;
-        Material(JSONObject j) throws Exception {
+        Material(JSONObject j, JSONObject lights) throws Exception {
             name=j.optString("name");
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
@@ -90,13 +97,19 @@ public final class CarPreviewView extends GLSurfaceView {
             rough=(float)p.optDouble("roughnessFactor",.6);
             blend="BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
-            switch(name) {
-                case "HEADLIGHTS": glow=new float[]{1,.94f,.78f}; break;
-                case "PARKING_FRONT": glow=new float[]{1,.82f,.52f}; break;
-                case "PARKING_REAR": glow=new float[]{1,.025f,.012f}; break;
-                case "HAZARDS": glow=new float[]{1,.32f,.015f}; break;
-                case "PLATE_LIGHT": glow=new float[]{1,.95f,.8f}; break;
-                default: glow=new float[3];
+            JSONObject ext=j.optJSONObject("extensions");
+            JSONObject cc=ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
+            coat=cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
+            coatRough=cc==null?.2f:(float)cc.optDouble("clearcoatRoughnessFactor",.2);
+            JSONObject lamp=lights.optJSONObject(name);
+            onColor=color.clone();
+            glow=new float[3];
+            if(lamp!=null) {
+                float[] rgb=vec(lamp.getJSONArray("on"),3);
+                float strength=(float)lamp.getDouble("emissive_strength");
+                for(int i=0;i<3;i++) glow[i]=rgb[i]*strength;
+                color[3]=(float)lamp.getDouble("alpha_off");
+                onColor[3]=(float)lamp.getDouble("alpha_on");
             }
         }
     }
@@ -104,18 +117,19 @@ public final class CarPreviewView extends GLSurfaceView {
     private static final class Group {
         final CarState.Panel panel;
         final float[] pivot, axis;
-        final float angle;
+        final float angle, duration;
         final float[] model=new float[16], mvp=new float[16];
         float progress;
         Group(JSONObject node, JSONObject config) throws Exception {
             String name=node.getString("name");
             panel="BODY".equals(name)?null:CarState.Panel.valueOf(name);
             pivot=vec(node.getJSONArray("translation"),3);
-            if(panel==null) { axis=new float[]{0,1,0}; angle=0; }
+            if(panel==null) { axis=new float[]{0,1,0}; angle=0; duration=.45f; }
             else {
                 JSONObject p=config.getJSONObject(name);
                 axis=vec(p.getJSONArray("axis"),3);
                 angle=(float)p.getDouble("open_angle_deg");
+                duration=(float)p.optDouble("duration_ms",450)/1000f;
             }
         }
     }
@@ -211,8 +225,10 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] zero=new float[3];
         float yaw=-35;
         long previousFrame;
+        boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
-            colorUniform, glowUniform, metalUniform, roughUniform, textureUniform, texturedUniform, texture;
+            colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
+            textureUniform, studioUniform, texturedUniform, texture, studio;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -220,23 +236,11 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=GLES20.glCreateProgram();
-            int vs=shader(GLES20.GL_VERTEX_SHADER,
-                "attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv;"
-                +"uniform mat4 uMvp; uniform mat4 uModel; varying mediump vec3 vNormal; varying mediump vec3 vPos; varying mediump vec2 vUv;"
-                +"void main(){vec4 p=uModel*vec4(aPosition,1.0); vPos=p.xyz;"
-                +"vNormal=(uModel*vec4(aNormal,0.0)).xyz; vUv=aUv; gl_Position=uMvp*vec4(aPosition,1.0);}");
-            int fs=shader(GLES20.GL_FRAGMENT_SHADER,
-                "precision mediump float; varying mediump vec3 vNormal; varying mediump vec3 vPos; varying mediump vec2 vUv;"
-                +"uniform vec4 uColor; uniform vec3 uGlow; uniform float uMetal; uniform float uRough;"
-                +"uniform sampler2D uTexture; uniform float uTextured;"
-                +"void main(){vec4 c=uColor; if(uTextured>0.5)c*=texture2D(uTexture,vUv);"
-                +"vec3 n=normalize(vNormal); if(!gl_FrontFacing)n=-n;"
-                +"vec3 l=normalize(vec3(-0.5,0.9,0.7)); vec3 v=normalize(vec3(0.0,3.0,7.0)-vPos);"
-                +"float d=max(0.0,dot(n,l)); float fill=max(0.0,dot(n,normalize(vec3(0.7,0.4,-0.8))));"
-                +"float spec=pow(max(0.0,dot(n,normalize(l+v))),mix(60.0,5.0,uRough));"
-                +"vec3 base=c.rgb*(0.48+0.50*d+0.18*fill)+vec3(spec*(0.12+0.38*uMetal));"
-                +"vec3 outColor=pow(max(vec3(0.0),base+uGlow),vec3(0.4545));"
-                +"gl_FragColor=vec4(clamp(outColor,0.0,1.0),max(c.a,0.85*max(uGlow.r,max(uGlow.g,uGlow.b))));}");
+            int vs, fs;
+            try {
+                vs=shader(GLES20.GL_VERTEX_SHADER,new String(read(context,"car/car.vert"),"UTF-8"));
+                fs=shader(GLES20.GL_FRAGMENT_SHADER,new String(read(context,"car/car.frag"),"UTF-8"));
+            } catch(Exception e) { throw new IllegalStateException("Cannot load car shaders",e); }
             GLES20.glAttachShader(program,vs); GLES20.glAttachShader(program,fs); GLES20.glLinkProgram(program);
             int[] status=new int[1];
             GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,status,0);
@@ -247,23 +251,19 @@ public final class CarPreviewView extends GLSurfaceView {
             uv=GLES20.glGetAttribLocation(program,"aUv");
             matrixUniform=uniform("uMvp"); modelUniform=uniform("uModel"); colorUniform=uniform("uColor");
             glowUniform=uniform("uGlow"); metalUniform=uniform("uMetal"); roughUniform=uniform("uRough");
-            textureUniform=uniform("uTexture"); texturedUniform=uniform("uTextured");
+            textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
+            texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             groups.clear(); opaque.clear(); transparent.clear();
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
-                JSONObject panels=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8")).getJSONObject("panels");
+                JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
+                JSONObject panels=settings.getJSONObject("panels"), lights=settings.getJSONObject("lights");
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
                 Material[] mats=new Material[materials.length()];
-                for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i));
-                Bitmap b=g.bitmap();
-                if(b==null) throw new IllegalArgumentException("Missing plate texture");
-                int[] ids=new int[1]; GLES20.glGenTextures(1,ids,0); texture=ids[0];
-                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
-                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,b,0); b.recycle();
+                for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights);
+                texture=uploadTexture(g.bitmap(),false);
+                byte[] env=read(context,"car/studio.png");
+                studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
@@ -282,6 +282,25 @@ public final class CarPreviewView extends GLSurfaceView {
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             previousFrame=0;
+            wasMoving=false;
+            int error=GLES20.glGetError();
+            if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+        }
+        private int uploadTexture(Bitmap bitmap,boolean environment) {
+            if(bitmap==null) throw new IllegalArgumentException("Invalid texture");
+            int[] id=new int[1];
+            GLES20.glGenTextures(1,id,0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,id[0]);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,
+                    environment?GLES20.GL_LINEAR_MIPMAP_LINEAR:GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,
+                    environment?GLES20.GL_REPEAT:GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bitmap,0);
+            if(environment) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+            bitmap.recycle();
+            return id[0];
         }
         private int uniform(String name) { return GLES20.glGetUniformLocation(program,name); }
         @Override public void onSurfaceChanged(GL10 gl,int width,int height) {
@@ -294,7 +313,7 @@ public final class CarPreviewView extends GLSurfaceView {
         }
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
-            float dt=previousFrame==0?.033f:Math.min(.05f,(now-previousFrame)/1000f);
+            float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=false;
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
@@ -302,11 +321,14 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
             GLES20.glUniform1i(textureUniform,0);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,studio);
+            GLES20.glUniform1i(studioUniform,1);
             GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal); GLES20.glEnableVertexAttribArray(uv);
             for(Group g:groups) {
                 if(g.panel!=null) {
                     float target=state.isOpen(g.panel)?1:0;
-                    float step=dt/.45f;
+                    float step=dt/g.duration;
                     g.progress+=Math.max(-step,Math.min(step,target-g.progress));
                     if(Math.abs(target-g.progress)<.0001f) g.progress=target;
                     moving|=g.progress!=target;
@@ -334,15 +356,19 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal); GLES20.glDisableVertexAttribArray(uv);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
-            if(moving) postDelayed(CarPreviewView.this::requestRender,33);
-            else if(state.areHazardsOn()) postDelayed(CarPreviewView.this::requestRender,50);
+            wasMoving=moving;
+            removeCallbacks(nextFrame);
+            if(moving) postDelayed(nextFrame,16);
+            else if(state.areHazardsOn()) postDelayed(nextFrame,50);
         }
         private void draw(Mesh m,long now) {
             Material mat=m.material;
             GLES20.glUniformMatrix4fv(matrixUniform,1,false,m.group.mvp,0);
             GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
-            GLES20.glUniform4fv(colorUniform,1,mat.color,0);
-            GLES20.glUniform3fv(glowUniform,1,lit(mat.name,now)?mat.glow:zero,0);
+            boolean lampOn=lit(mat.name,now);
+            GLES20.glUniform4fv(colorUniform,1,lampOn?mat.onColor:mat.color,0);
+            GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);
+            GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
             GLES20.glUniform1f(metalUniform,mat.metal); GLES20.glUniform1f(roughUniform,mat.rough);
             GLES20.glUniform1f(texturedUniform,mat.textured?1:0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,m.vbo);

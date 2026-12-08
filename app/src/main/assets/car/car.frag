@@ -1,0 +1,49 @@
+precision mediump float;
+varying mediump vec3 vNormal;
+varying mediump vec3 vPos;
+varying mediump vec2 vUv;
+uniform vec4 uColor;
+uniform vec3 uGlow;
+uniform float uMetal;
+uniform float uRough;
+uniform vec2 uCoat;
+uniform sampler2D uTexture;
+uniform sampler2D uStudio;
+uniform float uTextured;
+
+vec3 studio(vec3 dir, float rough) {
+    vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
+                   acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
+    vec3 srgb = texture2D(uStudio, uv, rough * 5.0).rgb;
+    return srgb * srgb * 1.9;
+}
+
+void main() {
+    vec4 c = uColor;
+    if (uTextured > 0.5) {
+        vec4 tex = texture2D(uTexture, vUv);
+        c *= vec4(tex.rgb * tex.rgb, tex.a);
+    }
+    vec3 n = normalize(vNormal);
+    if (!gl_FrontFacing) n = -n;
+    vec3 v = normalize(vec3(0.0, 3.0, 7.0) - vPos);
+    float nv = max(dot(n, v), 0.0);
+    float edge = pow(1.0 - nv, 5.0);
+    vec3 reflected = reflect(-v, n);
+    vec3 f0 = mix(vec3(0.04), c.rgb, uMetal);
+    vec3 fresnel = f0 + (vec3(1.0) - f0) * edge;
+    vec3 env = studio(reflected, uRough);
+    vec3 key = normalize(vec3(-0.5, 0.9, 0.7));
+    vec3 fill = normalize(vec3(0.7, 0.4, -0.8));
+    float diffuse = 0.34 + 0.68 * max(dot(n, key), 0.0)
+                         + 0.26 * max(dot(n, fill), 0.0);
+    vec3 base = c.rgb * diffuse * (1.0 - uMetal * 0.65);
+    vec3 spec = env * fresnel;
+    float coat = uCoat.x * (0.04 + 0.96 * edge);
+    vec3 coatReflection = studio(reflected, uCoat.y) * coat;
+    vec3 linear = (base + spec) * (1.0 - coat) + coatReflection + uGlow;
+    // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
+    vec3 displayColor = sqrt(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.35)));
+    float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.48) : c.a;
+    gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
+}

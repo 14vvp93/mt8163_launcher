@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 1
-        versionName '0.1.0-demo'
+        versionCode 2
+        versionName '0.2.0-v6-preview'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -24,14 +24,14 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
     outputs.file(generatedModel)
     doLast {
         def parts = modelParts.files.sort { it.name }
-        if (parts.size() != 10) throw new GradleException('Missing Mazda GLB parts')
+        if (parts.size() != 15) throw new GradleException('Missing Mazda GLB parts')
         def output = generatedModel.get().asFile
         output.parentFile.mkdirs()
         output.withOutputStream { stream -> parts.each { part ->
             part.withInputStream { input -> stream << input }
         } }
         def actual = java.security.MessageDigest.getInstance('SHA-256').digest(output.bytes).encodeHex().toString()
-        if (actual != 'e0000e201db018a81e0b1e6d617e2d6941937b3049820fffa1930adc607170ed') {
+        if (actual != '1ed43d9c50f3ac50ff650295ebb9c620e9008580e77b24337ce8b5ed6b15ca8a') {
             output.delete()
             throw new GradleException('Mazda GLB checksum mismatch')
         }
