@@ -25,8 +25,15 @@ void main() {
     if (uHalo > 0.5) {
         float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
         if (peak < 0.001) discard;
-        float r = length(vUv * 2.0 - 1.0);
-        float alpha = 0.16 * exp(-r * r * 8.0) * (1.0 - smoothstep(0.7, 1.0, r));
+        vec2 p = vUv * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        float fade = 1.0 - smoothstep(0.50, 1.0, r2);
+        float power = 1.0 - exp(-peak * 0.42);
+        float core = 0.32 * exp(-r2 * 12.0);
+        float bloom = 0.18 * exp(-r2 * 3.8);
+        // Delicate optical streaks; fade within the existing lamp halo mesh.
+        float streak = 0.06 * exp(-abs(p.y) * 28.0 - abs(p.x) * 4.0);
+        float alpha = (core + bloom + streak) * fade * power;
         gl_FragColor = vec4(pow(uGlow / peak,vec3(0.4545)),alpha);
         return;
     }
@@ -61,6 +68,9 @@ void main() {
         vec3 lamp = pow(hue, vec3(0.4545)) * (1.0 - exp(-peak * 1.25));
         // Retain reflector shading even at high lamp intensity.
         displayColor = mix(displayColor, lamp, min(0.87, peak * 0.48));
+        // A small view-dependent glint on every active emitter, preserving lamp hue.
+        float glint = pow(nv, 12.0) * (1.0 - exp(-peak * 0.55));
+        displayColor += pow(hue, vec3(0.4545)) * glint * 0.10;
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.48) : c.a;
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);

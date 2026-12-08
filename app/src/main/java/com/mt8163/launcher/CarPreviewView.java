@@ -247,7 +247,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final Context context;
         final CarState state=new CarState();
         final List<Group> groups=new ArrayList<>();
-        final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>();
+        final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>(), halos=new ArrayList<>();
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
         final float[] zero=new float[3];
         float yaw=-35;
@@ -281,7 +281,7 @@ public final class CarPreviewView extends GLSurfaceView {
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             haloUniform=uniform("uHalo");
-            groups.clear(); opaque.clear(); transparent.clear();
+            groups.clear(); opaque.clear(); transparent.clear(); halos.clear();
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
@@ -302,7 +302,7 @@ public final class CarPreviewView extends GLSurfaceView {
                         JSONArray primitives=mesh.getJSONArray("primitives");
                         for(int j=0;j<primitives.length();j++) {
                             JSONObject p=primitives.getJSONObject(j); Material m=mats[p.getInt("material")];
-                            (m.blend?transparent:opaque).add(g.mesh(p,group,m));
+                            (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
                         }
                     }
                 }
@@ -381,6 +381,9 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glDepthMask(false);
             for(Mesh mesh:transparent) draw(mesh,now);
+            // Additive local light spill: no framebuffer, blur or extra textures.
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE);
+            for(Mesh mesh:halos) draw(mesh,now);
             GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal); GLES20.glDisableVertexAttribArray(uv);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
