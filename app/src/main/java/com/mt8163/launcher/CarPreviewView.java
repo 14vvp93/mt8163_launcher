@@ -250,6 +250,8 @@ public final class CarPreviewView extends GLSurfaceView {
         final CarState state=new CarState();
         final List<Group> groups=new ArrayList<>();
         final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>(), halos=new ArrayList<>();
+        final Mesh[] struts=new Mesh[4];
+        Group hatch;
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
         final float[] zero=new float[3];
         float yaw=-35;
@@ -283,7 +285,7 @@ public final class CarPreviewView extends GLSurfaceView {
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass");
-            groups.clear(); opaque.clear(); transparent.clear(); halos.clear();
+            groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null;
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
@@ -298,6 +300,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
                     Group group=new Group(node,panels); groups.add(group);
+                    if(group.panel==CarState.Panel.TRUNK) hatch=group;
                     JSONArray kids=node.getJSONArray("children");
                     for(int k=0;k<kids.length();k++) {
                         JSONObject mesh=meshes.getJSONObject(nodes.getJSONObject(kids.getInt(k)).getInt("mesh"));
@@ -308,6 +311,12 @@ public final class CarPreviewView extends GLSurfaceView {
                         }
                     }
                 }
+                if(hatch!=null) {
+                    JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
+                    Material barrel=new Material(new JSONObject("{\"name\":\"strut\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.018,0.02,0.022,1],\"roughnessFactor\":0.55}}"),lights,null);
+                    Material rod=new Material(new JSONObject("{\"name\":\"strutRod\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.55,0.58,1],\"metallicFactor\":0.85,\"roughnessFactor\":0.19}}"),lights,null);
+                    for(int i=0;i<4;i++) struts[i]=cylinder(new Group(bodyNode,panels),i%2==0?barrel:rod,i%2==0?.013f:.006f);
+                }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
@@ -315,6 +324,48 @@ public final class CarPreviewView extends GLSurfaceView {
             wasMoving=false;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+        }
+        // Unit-length cylinder along local Y; two sliding pieces per hatch support.
+        private Mesh cylinder(Group group,Material material,float radius) {
+            int sides=12;
+            FloatBuffer v=ByteBuffer.allocateDirect(sides*2*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            ShortBuffer idx=ByteBuffer.allocateDirect(sides*6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+            for(int i=0;i<sides;i++) {
+                float a=(float)(i*2*Math.PI/sides), x=(float)Math.cos(a), z=(float)Math.sin(a);
+                for(int y=0;y<2;y++) v.put(radius*x).put(y).put(radius*z).put(x).put(0).put(z).put(0).put(0);
+                int p=i*2,q=((i+1)%sides)*2;
+                idx.put((short)p).put((short)(p+1)).put((short)q);
+                idx.put((short)q).put((short)(p+1)).put((short)(q+1));
+            }
+            v.flip(); idx.flip();
+            return new Mesh(group,material,v,idx,new float[]{0,.5f,0});
+        }
+        private void strutPart(Mesh m,float x,float y,float z,float angle,float start,float length,long now) {
+            Matrix.setIdentityM(m.group.model,0);
+            Matrix.rotateM(m.group.model,0,yaw-90,0,1,0);
+            Matrix.translateM(m.group.model,0,x,y,z);
+            Matrix.rotateM(m.group.model,0,angle,0,0,1);
+            Matrix.translateM(m.group.model,0,0,start,0);
+            Matrix.scaleM(m.group.model,0,1,length,1);
+            Matrix.multiplyMM(m.group.mvp,0,vp,0,m.group.model,0);
+            draw(m,now);
+        }
+        private void drawStruts(long now) {
+            if(hatch==null || hatch.progress<.045f) return;
+            float t=hatch.progress*hatch.progress*(3-2*hatch.progress);
+            double a=Math.toRadians(hatch.angle*t);
+            // Mount at hatch edge; fixed end at the rear body pillar.
+            float x=-1.91f,y=.88f;
+            float ex=hatch.pivot[0]+(float)(-.26*Math.cos(a)+.22*Math.sin(a));
+            float ey=hatch.pivot[1]+(float)(-.26*Math.sin(a)-.22*Math.cos(a));
+            float dx=ex-x,dy=ey-y,len=(float)Math.hypot(dx,dy);
+            float angle=(float)Math.toDegrees(Math.atan2(-dx,dy));
+            float barrel=Math.min(.27f,len*.92f);
+            for(int i=0;i<2;i++) {
+                float z=i==0?-.56f:.56f;
+                strutPart(struts[i*2],x,y,z,angle,0,barrel,now);
+                strutPart(struts[i*2+1],x,y,z,angle,barrel*.85f,len-barrel*.85f,now);
+            }
         }
         private int uploadTexture(Bitmap bitmap,boolean environment) {
             if(bitmap==null) throw new IllegalArgumentException("Invalid texture");
@@ -375,6 +426,7 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
             for(Mesh mesh:opaque) draw(mesh,now);
+            drawStruts(now);
             for(Mesh mesh:transparent) {
                 Matrix.multiplyMV(mesh.worldCenter,0,mesh.group.model,0,mesh.center,0);
                 mesh.depth=camera[2]*mesh.worldCenter[0]+camera[6]*mesh.worldCenter[1]+camera[10]*mesh.worldCenter[2]+camera[14];

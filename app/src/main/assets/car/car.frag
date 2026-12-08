@@ -31,10 +31,11 @@ void main() {
         float r2 = dot(p, p);
         float fade = 1.0 - smoothstep(0.58, 1.0, r2);
         float power = 1.0 - exp(-peak * 0.34);
-        float core = 0.22 * exp(-r2 * 18.0);
-        float bloom = 0.040 * exp(-r2 * 7.0);
+        float high = smoothstep(5.0, 10.0, peak);
+        float core = mix(0.30,0.80,high) * exp(-r2 * mix(18.0,10.0,high));
+        float bloom = mix(0.055,0.28,high) * exp(-r2 * mix(7.0,3.8,high));
         // Delicate optical streaks; fade within the existing lamp halo mesh.
-        float streak = 0.020 * exp(-abs(p.y) * 32.0 - abs(p.x) * 5.0);
+        float streak = mix(0.035,0.15,high) * exp(-abs(p.y) * 32.0 - abs(p.x) * 5.0);
         float alpha = (core + bloom + streak) * fade * power;
         gl_FragColor = vec4(pow(uGlow / peak,vec3(0.4545)),alpha);
         return;
@@ -88,21 +89,27 @@ void main() {
         vec3 sharpEnv = studio(reflected, 0.05) / 1.18;
         float brightness = max(sharpEnv.r,max(sharpEnv.g,sharpEnv.b));
         float highlight = smoothstep(0.30, 0.82, brightness);
-        linear = c.rgb * 0.65 + sharpEnv * (0.025 + 0.12 * edge) * highlight;
+        float glassGlint = pow(max(dot(n,normalize(key+v)),0.0),72.0);
+        linear = c.rgb * 0.65 + sharpEnv * (0.065 + 0.24 * edge) * highlight + vec3(0.22) * glassGlint;
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
     float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
     if (peak > 0.001) {
         vec3 hue = uGlow / peak;
-        vec3 lamp = pow(hue, vec3(0.4545)) * (1.0 - exp(-peak * 1.15));
-        // Retain reflector shading even at high lamp intensity.
-        displayColor = mix(displayColor, lamp, min(0.78, peak * 0.36));
-        // A small view-dependent glint on every active emitter, preserving lamp hue.
-        float glint = pow(nv, 12.0) * (1.0 - exp(-peak * 0.48));
-        displayColor += pow(hue, vec3(0.4545)) * glint * 0.06;
+        bool amber = hue.g > 0.15 && hue.g < 0.65 && hue.b < 0.08;
+        float high = smoothstep(5.0,10.0,peak);
+        vec3 lamp = pow(hue,vec3(amber?0.65:0.4545)) * (1.0-exp(-peak*1.35));
+        float weight = min(0.92,peak*0.44);
+        displayColor = mix(displayColor,lamp,mix(weight,0.985,high));
+        float glint = pow(nv,12.0) * (1.0-exp(-peak*0.48));
+        displayColor += lamp * glint * mix(0.10,0.30,high);
+        if (amber) {
+            float core = pow(nv,24.0);
+            displayColor = mix(displayColor,vec3(1.0,0.70,0.12),0.20*core);
+        }
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;
-    if (uWindowGlass > 0.5) alpha = c.a + (1.0 - c.a) * edge * 0.32;
+    if (uWindowGlass > 0.5) alpha = c.a + (1.0 - c.a) * edge * 0.46;
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }
