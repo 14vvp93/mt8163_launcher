@@ -12,6 +12,7 @@ uniform sampler2D uStudio;
 uniform float uTextured;
 uniform float uHalo;
 uniform float uBodyPaint;
+uniform float uWindowGlass;
 
 vec3 studio(vec3 dir, float rough) {
     vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
@@ -46,7 +47,7 @@ void main() {
     vec3 n = normalize(vNormal);
     if (!gl_FrontFacing) n = -n;
     // Orthographic camera: one view direction, matching the lowered camera.
-    vec3 v = normalize(vec3(0.0, 1.4, 7.0));
+    vec3 v = normalize(vec3(0.0, 1.05, 7.0));
     float nv = max(dot(n, v), 0.0);
     float edge = pow(1.0 - nv, 5.0);
     vec3 reflected = reflect(-v, n);
@@ -69,6 +70,26 @@ void main() {
     float coat = uCoat.x * (0.02 + 0.24 * edge);
     vec3 coatReflection = studio(reflected, uCoat.y) * coat;
     vec3 linear = (base + spec) * (1.0 - coat) + coatReflection;
+    // Keep broad environment energy low; only bright studio features produce glossy highlights.
+    // Separate the paint's diffuse colour from its polished reflection, rather than whitening the entire body.
+    if (uBodyPaint > 0.5) {
+        vec3 sharpEnv = studio(reflected, uRough * 0.45) / 1.18;
+        float brightness = max(sharpEnv.r, max(sharpEnv.g, sharpEnv.b));
+        float brightMask = smoothstep(0.20, 0.72, brightness);
+        vec3 paintF = f0 + (vec3(0.26) - f0) * edge;
+        vec3 paintSpec = sharpEnv * paintF * (0.12 + 0.85 * brightMask);
+        float panel = pow(max(dot(n, normalize(key + v)), 0.0), 64.0);
+        float rim = pow(max(dot(n, normalize(fill + v)), 0.0), 88.0);
+        vec3 gloss = vec3(0.95, 0.96, 1.0) * (0.18 * panel + 0.10 * rim);
+        vec3 paintBase = c.rgb * (0.075 + 1.03 * max(dot(n,key),0.0) + 0.15 * max(dot(n,fill),0.0)) * (1.0 - uMetal * 0.48);
+        float clear = uCoat.x * (0.04 + 0.25 * edge);
+        linear = paintBase + paintSpec + gloss + sharpEnv * clear * brightMask;
+    } else if (uWindowGlass > 0.5) {
+        vec3 sharpEnv = studio(reflected, 0.05) / 1.18;
+        float brightness = max(sharpEnv.r,max(sharpEnv.g,sharpEnv.b));
+        float highlight = smoothstep(0.30, 0.82, brightness);
+        linear = c.rgb * 0.65 + sharpEnv * (0.025 + 0.12 * edge) * highlight;
+    }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
     float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
@@ -82,5 +103,6 @@ void main() {
         displayColor += pow(hue, vec3(0.4545)) * glint * 0.06;
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;
+    if (uWindowGlass > 0.5) alpha = c.a + (1.0 - c.a) * edge * 0.32;
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }
