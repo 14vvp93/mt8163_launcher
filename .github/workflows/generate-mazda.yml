@@ -1,0 +1,59 @@
+name: Generate Mazda BK 3D model
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+      - name: Generate GLB, BLEND and previews
+        run: |
+          python3 -m py_compile tools/mazda_bk/create_model.py
+          blender --background --factory-startup --python-exit-code 1 --python tools/mazda_bk/create_model.py -- "$GITHUB_WORKSPACE/mazda-output"
+      - name: Validate model structure
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p = Path("mazda-output")
+          raw = (p / "mazda_bk.glb").read_bytes()
+          magic, version, total, n, typ = struct.unpack_from("<4sIIII", raw)
+          assert magic == b"glTF" and version == 2 and total == len(raw) and typ == 0x4e4f534a
+          model = json.loads(raw[20:20+n])
+          names = {node.get("name"): node for node in model["nodes"]}
+          required = {"FRONT_LEFT", "FRONT_RIGHT", "REAR_LEFT", "REAR_RIGHT", "TRUNK"}
+          assert required <= names.keys(), required - names.keys()
+          assert all(names[name].get("children") for name in required)
+          materials = {m.get("name") for m in model["materials"]}
+          assert {"HEADLIGHTS","PARKING_FRONT","PARKING_REAR","PLATE_LIGHT","HAZARDS"} <= materials
+          states = json.loads((p/"car_states.json").read_text())
+          assert set(states["panels"]) == required
+          triangles = 0
+          for mesh in model["meshes"]:
+              for prim in mesh["primitives"]:
+                  assert prim.get("mode", 4) == 4
+                  index = prim.get("indices", prim["attributes"]["POSITION"])
+                  triangles += model["accessors"][index]["count"] // 3
+          print("Triangles:", triangles, "Nodes:", len(names), "GLB bytes:", len(raw))
+          for f in ["mazda_bk.blend","preview_closed.png","preview_mixed.png"]:
+              assert (p/f).stat().st_size > 0, f
+          (p/"model_stats.json").write_text(json.dumps({"triangles":triangles,"nodes":len(names),"bytes":len(raw)},indent=2))
+          PY
+      - name: Upload model bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: mazda-bk-original-model
+          path: mazda-output/
+          if-no-files-found: error
+          retention-days: 14
