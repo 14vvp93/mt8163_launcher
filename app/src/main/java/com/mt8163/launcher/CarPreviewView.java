@@ -222,11 +222,11 @@ public final class CarPreviewView extends GLSurfaceView {
             program=GLES20.glCreateProgram();
             int vs=shader(GLES20.GL_VERTEX_SHADER,
                 "attribute vec3 aPosition; attribute vec3 aNormal; attribute vec2 aUv;"
-                +"uniform mat4 uMvp; uniform mat4 uModel; varying vec3 vNormal; varying vec3 vPos; varying vec2 vUv;"
+                +"uniform mat4 uMvp; uniform mat4 uModel; varying mediump vec3 vNormal; varying mediump vec3 vPos; varying mediump vec2 vUv;"
                 +"void main(){vec4 p=uModel*vec4(aPosition,1.0); vPos=p.xyz;"
                 +"vNormal=(uModel*vec4(aNormal,0.0)).xyz; vUv=aUv; gl_Position=uMvp*vec4(aPosition,1.0);}");
             int fs=shader(GLES20.GL_FRAGMENT_SHADER,
-                "precision mediump float; varying vec3 vNormal; varying vec3 vPos; varying vec2 vUv;"
+                "precision mediump float; varying mediump vec3 vNormal; varying mediump vec3 vPos; varying mediump vec2 vUv;"
                 +"uniform vec4 uColor; uniform vec3 uGlow; uniform float uMetal; uniform float uRough;"
                 +"uniform sampler2D uTexture; uniform float uTextured;"
                 +"void main(){vec4 c=uColor; if(uTextured>0.5)c*=texture2D(uTexture,vUv);"
