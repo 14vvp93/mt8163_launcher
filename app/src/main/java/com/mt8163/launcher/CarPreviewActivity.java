@@ -33,6 +33,17 @@ public final class CarPreviewActivity extends Activity {
         lamp(R.id.parking, "parking");
         lamp(R.id.hazards, "hazards");
         lamp(R.id.high_beam, "high_beam");
+        lamp(R.id.reverse_light, "reverse");
+        SeekBar speedBar=findViewById(R.id.demo_speed);
+        speedBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser) {
+                ((TextView)findViewById(R.id.demo_speed_label)).setText("Швидкість: "+progress+" км/год");
+                if(fromUser) car.setSpeedKph(progress);
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        findViewById(R.id.demo_speed_zero).setOnClickListener(v -> { car.setSpeedKph(0); speedBar.setProgress(0); });
         lamp(R.id.front_fog, "front_fog");
         lamp(R.id.rear_fog, "rear_fog");
         lamp(R.id.turn_left, "turn_left");
@@ -41,7 +52,7 @@ public final class CarPreviewActivity extends Activity {
         findViewById(R.id.reset_preview).setOnClickListener(v -> {
             for(int id : new int[]{R.id.front_left,R.id.front_right,R.id.rear_left,
                     R.id.rear_right,R.id.trunk,R.id.headlights,R.id.parking,R.id.hazards,
-                    R.id.high_beam,R.id.front_fog,R.id.rear_fog,R.id.turn_left,R.id.turn_right}) {
+                    R.id.high_beam,R.id.front_fog,R.id.rear_fog,R.id.turn_left,R.id.turn_right,R.id.reverse_light}) {
                 ((CompoundButton)findViewById(id)).setChecked(false);
             }
         });
@@ -102,7 +113,7 @@ public final class CarPreviewActivity extends Activity {
         value.setProgress(Math.round(hsv[2]*100));
         syncingPaint=false;
         paintSample.setBackgroundColor(0xff000000|rgb);
-        paintSample.setText((custom<0?"Galaxy Gray · ":"")+String.format(Locale.US,"#%06X",rgb));
+        paintSample.setText((custom<0?"Базовий · ":"")+String.format(Locale.US,"#%06X",rgb));
         paintSample.setTextColor(hsv[2]>.65f&&hsv[1]<.5f?Color.BLACK:Color.WHITE);
     }
 
@@ -128,6 +139,9 @@ public final class CarPreviewActivity extends Activity {
             checked(R.id.headlights,s.areHeadlightsOn());
             checked(R.id.parking,s.areParkingLightsOn());
             checked(R.id.high_beam,s.isHighBeamOn());
+            checked(R.id.reverse_light,s.isReverseOn());
+            ((SeekBar)findViewById(R.id.demo_speed)).setProgress(s.getSpeedKph());
+            ((TextView)findViewById(R.id.demo_speed_label)).setText("Швидкість: "+s.getSpeedKph()+" км/год");
             checked(R.id.front_fog,s.isFrontFogOn());
             checked(R.id.rear_fog,s.isRearFogOn());
             checked(R.id.turn_left,s.isTurnLeftOn());

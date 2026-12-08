@@ -5,8 +5,8 @@ import android.content.SharedPreferences;
 
 /** Shared live paint override. The shader uses linear RGB; UI uses sRGB. */
 final class PaintSettings {
-    static final int DEFAULT_RGB=0x4F535B;
-    private static final String KEY="body_rgb";
+    static final int DEFAULT_RGB=0x363A45;
+    private static final String KEY="body_rgb_v18";
     private static SharedPreferences prefs;
     private static int rgb=-1;
     private static volatile float[] linear;

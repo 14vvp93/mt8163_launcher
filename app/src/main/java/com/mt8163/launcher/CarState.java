@@ -11,6 +11,12 @@ public final class CarState {
     private boolean hazards, turnLeft, turnRight;
     private long blinkStartedAt;
     private float yaw=-35f;
+    private int speedKph=0;
+    private boolean reverse;
+    public synchronized int getSpeedKph() { return speedKph; }
+    public synchronized void setSpeedKph(int value) { speedKph=Math.max(0,Math.min(220,value)); }
+    public synchronized boolean isReverseOn() { return reverse; }
+    public synchronized void setReverse(boolean on) { reverse=on; }
 
     public synchronized float getYaw() { return yaw; }
     public synchronized void rotate(float delta) { yaw=(yaw+delta)%360f; }

@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 13
-        versionName '0.13.0-v17-live-paint'
+        versionCode 14
+        versionName '0.14.0-v18-wheel-reverse'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

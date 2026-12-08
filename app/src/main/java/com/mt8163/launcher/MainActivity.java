@@ -29,15 +29,13 @@ public final class MainActivity extends Activity {
     private View speedNeedle, rpmNeedle;
     private CarPreviewView car;
     private TextView clock, date, speed, rpm;
-    private long startedAt;
     private long displayedMinute = -1;
     private int previousSpeed = -1, previousRpm = -1;
 
     private final Runnable demoTick = new Runnable() {
         @Override public void run() {
-            double seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000.0;
-            int kmh = (int) Math.round(100 + 45 * Math.sin(seconds / 5.0));
-            int rev = 3000 + (kmh - 100) * 35;
+            int kmh=CarPreviewView.sharedState().getSpeedKph();
+            int rev=750+Math.round(kmh*22.5f);
             updateGauges(kmh, rev);
             long now = System.currentTimeMillis();
             long minute = now / 60000;
@@ -128,7 +126,6 @@ public final class MainActivity extends Activity {
         super.onResume();
         car.onResume(); car.requestRender();
         immersive();
-        startedAt = SystemClock.elapsedRealtime();
         displayedMinute = -1;
         handler.removeCallbacks(demoTick);
         demoTick.run();

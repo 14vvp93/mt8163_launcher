@@ -77,6 +77,8 @@ public final class CarPreviewView extends GLSurfaceView {
         getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
     }
 
+    public void setSpeedKph(int value) { SHARED_STATE.setSpeedKph(value); requestRender(); }
+
     public void setPanel(CarState.Panel panel, boolean open) {
         SHARED_STATE.setOpen(panel, open);
         requestRender();
@@ -89,6 +91,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "plate": scene.state.setPlateLights(on); break;
                 case "hazards": scene.state.setHazards(on,SystemClock.elapsedRealtime()); break;
                 case "high_beam": scene.state.setHighBeam(on); break;
+                case "reverse": scene.state.setReverse(on); break;
                 case "front_fog": scene.state.setFrontFog(on); break;
                 case "rear_fog": scene.state.setRearFog(on); break;
                 case "turn_left": scene.state.setTurnLeft(on,SystemClock.elapsedRealtime()); break;
@@ -139,9 +142,9 @@ public final class CarPreviewView extends GLSurfaceView {
             boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
             if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
-            color=windowGlass?new float[]{.025f,.030f,.035f,.42f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+            color=windowGlass?new float[]{.028f,.040f,.032f,.44f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
             metal=tyre||windowGlass?0f:(float)p.optDouble("metallicFactor",0);
-            rough=windowGlass?.12f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
+            rough=windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
             blend="BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
             JSONObject ext=j.optJSONObject("extensions");
@@ -167,6 +170,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final float angle, duration;
         final float[] model=new float[16], mvp=new float[16];
         float progress;
+        boolean wheel;
         Group(JSONObject node, JSONObject config) throws Exception {
             String name=node.getString("name");
             panel="BODY".equals(name)?null:CarState.Panel.valueOf(name);
@@ -234,7 +238,8 @@ public final class CarPreviewView extends GLSurfaceView {
             JSONObject v=view(image.getInt("bufferView"));
             return BitmapFactory.decodeByteArray(data.array(),bin+v.optInt("byteOffset"),v.getInt("byteLength"));
         }
-        Mesh mesh(JSONObject primitive,Group group,Material mat) throws Exception {
+        Mesh mesh(JSONObject primitive,Group group,Material mat) throws Exception { return mesh(primitive,group,mat,false); }
+        Mesh mesh(JSONObject primitive,Group group,Material mat,boolean mirror) throws Exception {
             JSONObject a=primitive.getJSONObject("attributes");
             JSONObject pos=accessor(a.getInt("POSITION")), norm=accessor(a.getInt("NORMAL"));
             int n=pos.getInt("count");
@@ -244,8 +249,8 @@ public final class CarPreviewView extends GLSurfaceView {
             FloatBuffer vertices=ByteBuffer.allocateDirect(n*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
             float[] center=new float[3];
             for(int i=0;i<n;i++) {
-                for(int k=0;k<3;k++) { float v=f(po+i*12+k*4); vertices.put(v); center[k]+=v/n; }
-                for(int k=0;k<3;k++) vertices.put(f(no+i*12+k*4));
+                for(int k=0;k<3;k++) { float v=f(po+i*12+k*4); if(mirror&&k==2) v=-v; vertices.put(v); center[k]+=v/n; }
+                for(int k=0;k<3;k++) vertices.put(f(no+i*12+k*4)*(mirror&&k==2?-1:1));
                 vertices.put(uv<0?0:f(uv+i*8)); vertices.put(uv<0?0:f(uv+i*8+4));
             }
             vertices.flip();
@@ -269,6 +274,9 @@ public final class CarPreviewView extends GLSurfaceView {
         final List<Group> groups=new ArrayList<>();
         final List<Mesh> opaque=new ArrayList<>(), transparent=new ArrayList<>(), halos=new ArrayList<>();
         final Mesh[] struts=new Mesh[4];
+        final Group[] wheels=new Group[4];
+        float wheelAngle;
+        long wheelTime;
         Group hatch;
         Mesh groundShadow;
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
@@ -315,6 +323,33 @@ public final class CarPreviewView extends GLSurfaceView {
                 texture=uploadTexture(UaPlateTexture.create(),false);
                 byte[] env=read(context,"car/studio.png");
                 studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);
+                // Wheel centres measured from the tire vertex bounds, one per axle and side.
+                JSONObject bodyTemplate=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
+                for(int i=0;i<4;i++) {
+                    wheels[i]=new Group(bodyTemplate,panels); wheels[i].wheel=true;
+                    groups.add(wheels[i]);
+                }
+                for(int mi=0;mi<meshes.length();mi++) {
+                    JSONObject mesh=meshes.getJSONObject(mi);
+                    if(!mesh.getString("name").equals("BODY merged tire 0")) continue;
+                    JSONObject p=mesh.getJSONArray("primitives").getJSONObject(0);
+                    JSONObject a=g.accessor(p.getJSONObject("attributes").getInt("POSITION"));
+                    int off=g.offset(a);
+                    float[][] lo=new float[4][3],hi=new float[4][3];
+                    for(int w=0;w<4;w++) for(int k=0;k<3;k++) { lo[w][k]=Float.POSITIVE_INFINITY; hi[w][k]=Float.NEGATIVE_INFINITY; }
+                    for(int k=0;k<a.getInt("count");k++) {
+                        float x=g.f(off+k*12),y=g.f(off+k*12+4),z=g.f(off+k*12+8);
+                        int w=(x<0?2:0)+(z<0?1:0);
+                        lo[w][0]=Math.min(lo[w][0],x); hi[w][0]=Math.max(hi[w][0],x);
+                        lo[w][1]=Math.min(lo[w][1],y); hi[w][1]=Math.max(hi[w][1],y);
+                        lo[w][2]=Math.min(lo[w][2],z); hi[w][2]=Math.max(hi[w][2],z);
+                    }
+                    for(int w=0;w<4;w++) for(int k=0;k<3;k++) {
+                        if(!Float.isFinite(lo[w][k])) throw new IllegalStateException("Missing wheel");
+                        wheels[w].pivot[k]=(lo[w][k]+hi[w][k])*.5f;
+                    }
+                }
+                Material reverseMat=new Material(new JSONObject("{\"name\":\"REVERSE\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.58,0.60,0.62,1],\"metallicFactor\":0.12,\"roughnessFactor\":0.22}}"),lights,null);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
@@ -327,7 +362,10 @@ public final class CarPreviewView extends GLSurfaceView {
                         JSONArray primitives=mesh.getJSONArray("primitives");
                         for(int j=0;j<primitives.length();j++) {
                             JSONObject p=primitives.getJSONObject(j); Material m=mats[p.getInt("material")];
-                            (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
+                            if(group.panel==null && (m.name.equals("tire")||m.name.equals("material")||m.name.equals("chrome")||m.name.equals("brakedisk"))) {
+                                splitWheels(g,p,group,m);
+                            } else (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
+                            if(group.panel==CarState.Panel.TRUNK && m.name.equals("FOG_REAR")) opaque.add(g.mesh(p,group,reverseMat,true));
                         }
                     }
                 }
@@ -340,15 +378,58 @@ public final class CarPreviewView extends GLSurfaceView {
                     JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
                     Material barrel=new Material(new JSONObject("{\"name\":\"strut\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.018,0.02,0.022,1],\"roughnessFactor\":0.55}}"),lights,null);
                     Material rod=new Material(new JSONObject("{\"name\":\"strutRod\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.55,0.58,1],\"metallicFactor\":0.85,\"roughnessFactor\":0.19}}"),lights,null);
-                    for(int i=0;i<4;i++) struts[i]=cylinder(new Group(bodyNode,panels),i%2==0?barrel:rod,i%2==0?.013f:.006f);
+                    for(int i=0;i<4;i++) struts[i]=cylinder(new Group(bodyNode,panels),i%2==0?barrel:rod,i%2==0?.0095f:.004f);
                 }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             previousFrame=0;
+            wheelTime=0;
             wasMoving=false;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+        }
+        // Partition indexed triangles at load time. Keep non-wheel chrome and trim fixed.
+        private void splitWheels(Glb g,JSONObject p,Group body,Material mat) throws Exception {
+            JSONObject a=p.getJSONObject("attributes");
+            JSONObject pos=g.accessor(a.getInt("POSITION")),norm=g.accessor(a.getInt("NORMAL"));
+            JSONObject ind=g.accessor(p.getInt("indices"));
+            int po=g.offset(pos),no=g.offset(norm),io=g.offset(ind),type=ind.getInt("componentType");
+            int count=ind.getInt("count"),n=pos.getInt("count");
+            int[] ids=new int[count],bucket=new int[count/3],sizes=new int[5];
+            for(int i=0;i<count;i++) ids[i]=type==5125?g.data.getInt(io+4*i):g.data.getShort(io+2*i)&65535;
+            for(int i=0;i<count;i+=3) {
+                int first=ids[i]; float x=g.f(po+12*first),z=g.f(po+12*first+8);
+                int w=(x<0?2:0)+(z<0?1:0);
+                float[] c=wheels[w].pivot;
+                boolean match=true;
+                float limit=mat.name.equals("tire")?.37f:.285f;
+                for(int t=0;t<3;t++) {
+                    int k=ids[i+t];float dx=g.f(po+k*12)-c[0],dy=g.f(po+k*12+4)-c[1],dz=g.f(po+k*12+8)-c[2];
+                    if(dx*dx+dy*dy>limit*limit || Math.abs(dz)>.21f) match=false;
+                }
+                int dest=match?w:4;bucket[i/3]=dest;sizes[dest]+=3;
+            }
+            for(int dest=0;dest<5;dest++) {
+                if(sizes[dest]==0) continue;
+                int[] remap=new int[n];java.util.Arrays.fill(remap,-1);
+                FloatBuffer v=ByteBuffer.allocateDirect(Math.min(n,sizes[dest])*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                ShortBuffer idx=ByteBuffer.allocateDirect(sizes[dest]*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+                float[] pivot=dest==4?body.pivot:wheels[dest].pivot;
+                int unique=0;
+                for(int i=0;i<count;i+=3) if(bucket[i/3]==dest) for(int t=0;t<3;t++) {
+                    int k=ids[i+t];
+                    if(remap[k]<0) {
+                        remap[k]=unique++;
+                        for(int q=0;q<3;q++) v.put(g.f(po+12*k+q*4)-pivot[q]);
+                        for(int q=0;q<3;q++) v.put(g.f(no+12*k+q*4));
+                        v.put(0).put(0);
+                    }
+                    idx.put((short)remap[k]);
+                }
+                v.flip();idx.flip();
+                opaque.add(new Mesh(dest==4?body:wheels[dest],mat,v,idx,new float[]{0,0,0}));
+            }
         }
         private Mesh shadowMesh(Group group, Material material) {
             FloatBuffer v=ByteBuffer.allocateDirect(4*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -390,31 +471,35 @@ public final class CarPreviewView extends GLSurfaceView {
             v.flip(); idx.flip();
             return new Mesh(group,material,v,idx,new float[]{0,.5f,0});
         }
-        private void strutPart(Mesh m,float x,float y,float z,float angle,float start,float length,long now) {
+        private void strutPart(Mesh m,float x,float y,float z,float dx,float dy,float dz,float start,float length,long now) {
+            float len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+            if(len<.001f || length<=0) return;
             Matrix.setIdentityM(m.group.model,0);
             Matrix.rotateM(m.group.model,0,yaw-90,0,1,0);
             Matrix.translateM(m.group.model,0,x,y,z);
-            Matrix.rotateM(m.group.model,0,angle,0,0,1);
+            float angle=(float)Math.toDegrees(Math.acos(Math.max(-1f,Math.min(1f,dy/len))));
+            if(Math.abs(dx)+Math.abs(dz)>.0001f) Matrix.rotateM(m.group.model,0,angle,dz,0,-dx);
+            else if(dy<0) Matrix.rotateM(m.group.model,0,180,1,0,0);
             Matrix.translateM(m.group.model,0,0,start,0);
             Matrix.scaleM(m.group.model,0,1,length,1);
             Matrix.multiplyMM(m.group.mvp,0,vp,0,m.group.model,0);
             draw(m,now);
         }
         private void drawStruts(long now) {
-            if(hatch==null || hatch.progress<.045f) return;
+            if(hatch==null) return;
             float t=hatch.progress*hatch.progress*(3-2*hatch.progress);
             double a=Math.toRadians(hatch.angle*t);
-            // Mount at hatch edge; fixed end at the rear body pillar.
-            float x=-1.91f,y=.88f;
-            float ex=hatch.pivot[0]+(float)(-.26*Math.cos(a)+.22*Math.sin(a));
-            float ey=hatch.pivot[1]+(float)(-.26*Math.sin(a)-.22*Math.cos(a));
-            float dx=ex-x,dy=ey-y,len=(float)Math.hypot(dx,dy);
-            float angle=(float)Math.toDegrees(Math.atan2(-dx,dy));
-            float barrel=Math.min(.27f,len*.92f);
+            // BK hatchback BP4K-type: rod on body, fixed-length barrel on hatch.
+            // Approximate anchors fitted to the V8 geometry; no sedan-type short supports.
+            float x=-1.90f,y=.95f;
+            float ex=hatch.pivot[0]+(float)(-.18*Math.cos(a)+.17*Math.sin(a));
+            float ey=hatch.pivot[1]+(float)(-.18*Math.sin(a)-.17*Math.cos(a));
             for(int i=0;i<2;i++) {
-                float z=i==0?-.56f:.56f;
-                strutPart(struts[i*2],x,y,z,angle,0,barrel,now);
-                strutPart(struts[i*2+1],x,y,z,angle,barrel*.85f,len-barrel*.85f,now);
+                float sign=i==0?-1:1,z=sign*.60f,ez=sign*.56f;
+                float dx=ex-x,dy=ey-y,dz=ez-z,len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+                float barrel=.29f, exposed=Math.max(.008f,len-barrel);
+                strutPart(struts[i*2+1],x,y,z,dx,dy,dz,0,exposed+.012f,now);
+                strutPart(struts[i*2],x,y,z,dx,dy,dz,exposed,barrel,now);
             }
         }
         private int uploadTexture(Bitmap bitmap,boolean environment) {
@@ -449,6 +534,10 @@ public final class CarPreviewView extends GLSurfaceView {
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
             yaw=state.getYaw();
+            int speed=state.getSpeedKph();
+            float wheelDt=wheelTime==0?0:Math.min(.10f,(now-wheelTime)/1000f);
+            wheelTime=now;
+            wheelAngle=(wheelAngle+(state.isReverseOn()?1:-1)*speed/3.6f/.325f*wheelDt*57.29578f)%360f;
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=false;
@@ -474,6 +563,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 // Source coordinates: +X front, Y up. Rotate into frontal camera orientation.
                 Matrix.rotateM(g.model,0,yaw-90,0,1,0);
                 Matrix.translateM(g.model,0,g.pivot[0],g.pivot[1],g.pivot[2]);
+                if(g.wheel) Matrix.rotateM(g.model,0,wheelAngle,0,0,1);
                 if(g.panel!=null) {
                     float t=g.progress*g.progress*(3-2*g.progress);
                     Matrix.rotateM(g.model,0,g.angle*t,g.axis[0],g.axis[1],g.axis[2]);
@@ -500,7 +590,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             wasMoving=moving;
             removeCallbacks(nextFrame);
-            if(moving) postDelayed(nextFrame,16);
+            if(moving || speed>0) postDelayed(nextFrame,33);
             else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(SystemClock.elapsedRealtime()));
         }
         private void draw(Mesh m,long now) {
@@ -532,6 +622,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 case "PARKING_FRONT": case "PARKING_REAR": return state.areParkingLightsOn();
                 case "PLATE_LIGHT": return state.areParkingLightsOn();
                 case "HIGH_BEAM": return state.isHighBeamOn();
+                case "REVERSE": return state.isReverseOn();
                 case "FOG_FRONT": return state.isFrontFogOn();
                 case "FOG_REAR": return state.isRearFogOn();
                 case "TURN_LEFT": return state.isLeftTurnLit(now);

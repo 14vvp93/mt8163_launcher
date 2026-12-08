@@ -136,13 +136,23 @@
       "emissive_strength": 4.2,
       "alpha_off": 1,
       "alpha_on": 1
+    },
+    "REVERSE": {
+      "on": [
+        1,
+        0.98,
+        0.94
+      ],
+      "emissive_strength": 3.2,
+      "alpha_off": 1,
+      "alpha_on": 1
     }
   },
   "paint": {
     "baseColorFactor": [
-      0.078,
-      0.086,
-      0.104,
+      0.03688945,
+      0.04231141,
+      0.05951124,
       1
     ],
     "metallicFactor": 0.56,
