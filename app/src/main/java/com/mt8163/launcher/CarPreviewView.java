@@ -109,24 +109,25 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] color, onColor, glow;
         final float metal, rough, coat, coatRough;
         final String name;
-        final boolean blend, textured, halo;
+        final boolean blend, textured, halo, bodyPaint;
         Material(JSONObject j, JSONObject lights, JSONObject paint) throws Exception {
             String materialName=j.optString("name");
             halo=materialName.endsWith("_HALO");
             name=halo?materialName.substring(0,materialName.length()-5):materialName;
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
-            boolean bodyPaint = "carpaint".equalsIgnoreCase(materialName) && paint != null;
-            if(bodyPaint) p = paint;
+            bodyPaint = "carpaint".equalsIgnoreCase(materialName);
+            boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
+            if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
-            color=c==null?new float[]{1,1,1,1}:vec(c,4);
-            metal=(float)p.optDouble("metallicFactor",0);
-            rough=(float)p.optDouble("roughnessFactor",.6);
+            color=tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+            metal=tyre?0f:(float)p.optDouble("metallicFactor",0);
+            rough=tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
             blend="BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
             JSONObject ext=j.optJSONObject("extensions");
-            JSONObject cc=bodyPaint?paint:ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
-            coat=cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
+            JSONObject cc=bodyPaint&&paint!=null?paint:ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
+            coat=tyre||cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
             coatRough=cc==null?.2f:(float)cc.optDouble("clearcoatRoughnessFactor",.2);
             JSONObject lamp=lights.optJSONObject(name);
             onColor=color.clone();
@@ -255,7 +256,7 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, texture, studio;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, texture, studio;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -280,7 +281,7 @@ public final class CarPreviewView extends GLSurfaceView {
             glowUniform=uniform("uGlow"); metalUniform=uniform("uMetal"); roughUniform=uniform("uRough");
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
-            haloUniform=uniform("uHalo");
+            haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear();
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
@@ -336,7 +337,7 @@ public final class CarPreviewView extends GLSurfaceView {
             float aspect=(float)width/Math.max(1,height);
             float half=Math.max(2.9f,1.75f*aspect);
             Matrix.orthoM(projection,0,-half,half,-half/aspect,half/aspect,.1f,30f);
-            Matrix.setLookAtM(camera,0,0,3,7,0,.8f,0,0,1,0);
+            Matrix.setLookAtM(camera,0,0,2.2f,7,0,.8f,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
         }
         @Override public void onDrawFrame(GL10 gl) {
@@ -399,6 +400,7 @@ public final class CarPreviewView extends GLSurfaceView {
             boolean lampOn=lit(mat.name,now);
             if(mat.halo && !lampOn) return;
             GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
+            GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform4fv(colorUniform,1,lampOn?mat.onColor:mat.color,0);
             GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);
             GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);

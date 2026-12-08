@@ -140,14 +140,14 @@
   },
   "paint": {
     "baseColorFactor": [
-      0.06825,
+      0.064,
       0.0832,
-      0.11245,
+      0.116,
       1
     ],
-    "metallicFactor": 0.52,
-    "roughnessFactor": 0.31,
-    "clearcoatFactor": 0.38,
-    "clearcoatRoughnessFactor": 0.2
+    "metallicFactor": 0.48,
+    "roughnessFactor": 0.25,
+    "clearcoatFactor": 0.09,
+    "clearcoatRoughnessFactor": 0.17
   }
 }
