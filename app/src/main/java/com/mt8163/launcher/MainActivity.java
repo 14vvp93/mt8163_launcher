@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
         rpm = findViewById(R.id.rpm);
+        findViewById(R.id.car_demo).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.phone).setOnClickListener(v -> open(new Intent(Intent.ACTION_DIAL)));
         findViewById(R.id.bluetooth).setOnClickListener(v -> open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
         findViewById(R.id.navigation).setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))));
