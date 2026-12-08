@@ -7,7 +7,7 @@ public final class CarState {
     }
 
     private int openPanels;
-    private boolean headlights, parkingLights, plateLights, highBeam, frontFog, rearFog;
+    private boolean headlights, parkingLights, highBeam, frontFog, rearFog;
     private boolean hazards, turnLeft, turnRight;
     private long blinkStartedAt;
 
@@ -32,8 +32,9 @@ public final class CarState {
     public boolean areParkingLightsOn() { return parkingLights; }
     public void setParkingLights(boolean on) { parkingLights = on; }
 
-    public boolean arePlateLightsOn() { return plateLights; }
-    public void setPlateLights(boolean on) { plateLights = on; }
+    public boolean arePlateLightsOn() { return parkingLights; }
+    /** Compatibility alias: plate lighting always follows position lamps. */
+    public void setPlateLights(boolean on) { setParkingLights(on); }
 
     public boolean isHighBeamOn() { return highBeam; }
     public void setHighBeam(boolean on) { highBeam = on; }

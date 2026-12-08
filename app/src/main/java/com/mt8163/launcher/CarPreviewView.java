@@ -26,7 +26,7 @@ import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
-/** V7 lighting and Galaxy Gray paint, indexed GLES2 geometry and independent controls. */
+/** V8 restored original exterior and optics; GLES2 reflections and soft light halos. */
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX;
@@ -109,9 +109,11 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] color, onColor, glow;
         final float metal, rough, coat, coatRough;
         final String name;
-        final boolean blend, textured;
+        final boolean blend, textured, halo;
         Material(JSONObject j, JSONObject lights) throws Exception {
-            name=j.optString("name");
+            String materialName=j.optString("name");
+            halo=materialName.endsWith("_HALO");
+            name=halo?materialName.substring(0,materialName.length()-5):materialName;
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
             JSONArray c=p.optJSONArray("baseColorFactor");
@@ -251,7 +253,7 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, texture, studio;
+            textureUniform, studioUniform, texturedUniform, haloUniform, texture, studio;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -276,6 +278,7 @@ public final class CarPreviewView extends GLSurfaceView {
             glowUniform=uniform("uGlow"); metalUniform=uniform("uMetal"); roughUniform=uniform("uRough");
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
+            haloUniform=uniform("uHalo");
             groups.clear(); opaque.clear(); transparent.clear();
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
@@ -389,6 +392,8 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glUniformMatrix4fv(matrixUniform,1,false,m.group.mvp,0);
             GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
             boolean lampOn=lit(mat.name,now);
+            if(mat.halo && !lampOn) return;
+            GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
             GLES20.glUniform4fv(colorUniform,1,lampOn?mat.onColor:mat.color,0);
             GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);
             GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
@@ -405,7 +410,7 @@ public final class CarPreviewView extends GLSurfaceView {
             switch(name) {
                 case "HEADLIGHTS": return state.areHeadlightsOn();
                 case "PARKING_FRONT": case "PARKING_REAR": return state.areParkingLightsOn();
-                case "PLATE_LIGHT": return state.arePlateLightsOn();
+                case "PLATE_LIGHT": return state.areParkingLightsOn();
                 case "HIGH_BEAM": return state.isHighBeamOn();
                 case "FOG_FRONT": return state.isFrontFogOn();
                 case "FOG_REAR": return state.isRearFogOn();

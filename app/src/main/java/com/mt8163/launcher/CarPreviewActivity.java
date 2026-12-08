@@ -19,7 +19,6 @@ public final class CarPreviewActivity extends Activity {
         panel(R.id.trunk, CarState.Panel.TRUNK);
         lamp(R.id.headlights, "headlights");
         lamp(R.id.parking, "parking");
-        lamp(R.id.plate, "plate");
         lamp(R.id.hazards, "hazards");
         lamp(R.id.high_beam, "high_beam");
         lamp(R.id.front_fog, "front_fog");
@@ -29,7 +28,7 @@ public final class CarPreviewActivity extends Activity {
         findViewById(R.id.close_preview).setOnClickListener(v -> finish());
         findViewById(R.id.reset_preview).setOnClickListener(v -> {
             for(int id : new int[]{R.id.front_left,R.id.front_right,R.id.rear_left,
-                    R.id.rear_right,R.id.trunk,R.id.headlights,R.id.parking,R.id.plate,R.id.hazards,
+                    R.id.rear_right,R.id.trunk,R.id.headlights,R.id.parking,R.id.hazards,
                     R.id.high_beam,R.id.front_fog,R.id.rear_fog,R.id.turn_left,R.id.turn_right}) {
                 ((CompoundButton)findViewById(id)).setChecked(false);
             }

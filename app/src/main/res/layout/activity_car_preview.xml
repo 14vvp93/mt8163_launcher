@@ -58,11 +58,7 @@
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
             <Switch android:id="@+id/parking" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
-                android:text="Габарити" android:textColor="#FFFFFF" android:showText="true"
-                android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/plate" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:minHeight="38dp"
-                android:text="Підсвітка номера" android:textColor="#FFFFFF" android:showText="true"
+                android:text="Габарити + номер" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
             <Switch android:id="@+id/turn_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"

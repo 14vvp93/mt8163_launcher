@@ -10,6 +10,7 @@ uniform vec2 uCoat;
 uniform sampler2D uTexture;
 uniform sampler2D uStudio;
 uniform float uTextured;
+uniform float uHalo;
 
 vec3 studio(vec3 dir, float rough) {
     vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
@@ -19,6 +20,14 @@ vec3 studio(vec3 dir, float rough) {
 }
 
 void main() {
+    if (uHalo > 0.5) {
+        float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
+        if (peak < 0.001) discard;
+        float r = length(vUv * 2.0 - 1.0);
+        float alpha = 0.34 * exp(-r * r * 6.0) * (1.0 - smoothstep(0.7, 1.0, r));
+        gl_FragColor = vec4(pow(uGlow / peak,vec3(0.4545)),alpha);
+        return;
+    }
     vec4 c = uColor;
     if (uTextured > 0.5) {
         vec4 tex = texture2D(uTexture, vUv);
@@ -35,19 +44,19 @@ void main() {
     vec3 env = studio(reflected, uRough);
     vec3 key = normalize(vec3(-0.5, 0.9, 0.7));
     vec3 fill = normalize(vec3(0.7, 0.4, -0.8));
-    float diffuse = 0.34 + 0.68 * max(dot(n, key), 0.0)
-                         + 0.26 * max(dot(n, fill), 0.0);
+    float diffuse = 0.25 + 0.86 * max(dot(n, key), 0.0)
+                         + 0.31 * max(dot(n, fill), 0.0);
     vec3 base = c.rgb * diffuse * (1.0 - uMetal * 0.65);
-    vec3 spec = env * fresnel;
+    vec3 spec = env * fresnel * 0.8;
     float coat = uCoat.x * (0.04 + 0.96 * edge);
     vec3 coatReflection = studio(reflected, uCoat.y) * coat;
     vec3 linear = (base + spec) * (1.0 - coat) + coatReflection;
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
-    vec3 displayColor = sqrt(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.35)));
+    vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.42)),vec3(0.4545));
     float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
     if (peak > 0.001) {
         vec3 hue = uGlow / peak;
-        vec3 lamp = sqrt(hue) * (1.0 - exp(-peak * 1.1));
+        vec3 lamp = pow(hue, vec3(0.4545)) * (1.0 - exp(-peak * 1.1));
         displayColor = mix(displayColor, lamp, min(1.0, peak * 0.8));
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.48) : c.a;

@@ -50,21 +50,21 @@
     "HEADLIGHTS": {
       "on": [
         1,
-        0.94,
-        0.81
+        0.96,
+        0.88
       ],
-      "emissive_strength": 5,
-      "alpha_off": 0.28,
+      "emissive_strength": 8,
+      "alpha_off": 1,
       "alpha_on": 1
     },
     "PARKING_FRONT": {
       "on": [
         1,
-        0.87,
-        0.66
+        0.91,
+        0.72
       ],
-      "emissive_strength": 3,
-      "alpha_off": 0.3,
+      "emissive_strength": 5,
+      "alpha_off": 1,
       "alpha_on": 1
     },
     "PARKING_REAR": {
@@ -83,7 +83,7 @@
         0.95,
         0.85
       ],
-      "emissive_strength": 2.5,
+      "emissive_strength": 3,
       "alpha_off": 0.45,
       "alpha_on": 1
     },
@@ -113,7 +113,7 @@
         0.95,
         0.83
       ],
-      "emissive_strength": 6,
+      "emissive_strength": 8,
       "alpha_off": 1,
       "alpha_on": 1
     },
