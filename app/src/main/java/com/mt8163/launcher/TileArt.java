@@ -142,43 +142,65 @@ final class TileArt {
         return d;
     }
 
-    // Retain the original shapes and italic lettering in a unified silver-grey palette.
+    private static final int[] LABELS={R.string.phone,R.string.bluetooth,R.string.navigation,
+        R.string.music,R.string.apps,R.string.settings};
+
+    // Normalize the original symbols by their visible bounds, not the source crop.
     private static synchronized Bitmap glyph(Resources res,int index) {
         if(foreground[index]!=null) return foreground[index];
         Bitmap src=load(res,ART[index]);
         int w=src.getWidth(),h=src.getHeight();
         int[] pixels=new int[w*h],out=new int[w*h];
         src.getPixels(pixels,0,w,0,0,w,h);
-        // The icon and text occupy different horizontal ranges in the original images.
-        for(int y=30;y<=128 && y<h;y++) {
-            int left=y<98?48:19;
-            int right=y<98?w-43:w-17;
-            if(index==0) { left=y<98?65:60; right=y<98?w-45:w-40; }
-            // Settings has the widest label; leave its full width in the mask.
-            int bgLeft=y<98?left:Math.max(left,24);
-            int bgRight=y<98?right:Math.min(right,w-24);
-            if(index==0) { bgLeft=left; bgRight=right; }
-            int a=pixels[y*w+bgLeft],b=pixels[y*w+bgRight];
+        int l=w,t=h,r=-1,b=-1;
+        int left=Math.round(w*.26f),right=Math.round(w*.75f);
+        for(int y=30;y<98&&y<h;y++) {
+            int a=pixels[y*w+left],z=pixels[y*w+right];
             for(int x=left+1;x<right;x++) {
-                int pixel=pixels[y*w+x],base=mix(a,b,Math.max(0,Math.min(1,(x-bgLeft)/(float)(bgRight-bgLeft))));
-                int dr=Color.red(pixel)-Color.red(base),dg=Color.green(pixel)-Color.green(base),db=Color.blue(pixel)-Color.blue(base);
+                int pixel=pixels[y*w+x],base=mix(a,z,(x-left)/(float)(right-left));
+                int dr=Color.red(pixel)-Color.red(base),dg=Color.green(pixel)-Color.green(base),
+                    db=Color.blue(pixel)-Color.blue(base);
                 int delta=Math.max(dr,Math.max(dg,db));
-                // Avoid carrying over the dark plate or faint compression noise.
                 if(delta<=25) continue;
                 int alpha=Math.min(255,(delta-25)*255/65);
-                int rr=unblend(Color.red(pixel),Color.red(base),alpha);
-                int gg=unblend(Color.green(pixel),Color.green(base),alpha);
-                int bb=unblend(Color.blue(pixel),Color.blue(base),alpha);
-                // Use the dominant recovered channel rather than luminance so
-                // originally blue/red/green symbols do not become dull grey.
-                int peak=Math.max(rr,Math.max(gg,bb));
+                int peak=Math.max(unblend(Color.red(pixel),Color.red(base),alpha),
+                    Math.max(unblend(Color.green(pixel),Color.green(base),alpha),
+                             unblend(Color.blue(pixel),Color.blue(base),alpha)));
                 int silver=155+Math.round(100f*peak/255f);
                 out[y*w+x]=Color.argb(alpha,silver,silver,silver);
+                if(alpha>=70) {
+                    l=Math.min(l,x); r=Math.max(r,x);
+                    t=Math.min(t,y); b=Math.max(b,y);
+                }
             }
         }
         src.recycle();
-        foreground[index]=Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888);
-        return foreground[index];
+        Bitmap result=Bitmap.createBitmap(209,161,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(result);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+        if(r>=l&&b>=t) {
+            l=Math.max(0,l-1); t=Math.max(0,t-1);
+            r=Math.min(w-1,r+1); b=Math.min(h-1,b+1);
+            Bitmap symbol=Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888);
+            android.graphics.Rect bounds=new android.graphics.Rect(l,t,r+1,b+1);
+            float scale=60f/Math.max(bounds.width(),bounds.height());
+            float iw=bounds.width()*scale,ih=bounds.height()*scale;
+            canvas.drawBitmap(symbol,bounds,new android.graphics.RectF(
+                104.5f-iw/2f,64f-ih/2f,104.5f+iw/2f,64f+ih/2f),p);
+            symbol.recycle();
+        }
+        // Common optical centre, font and baseline; never reuse baked text.
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",
+                android.graphics.Typeface.ITALIC));
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(22f);
+        p.setColor(0xfff1f1f1);
+        float widest=0;
+        for(int id:LABELS) widest=Math.max(widest,p.measureText(res.getString(id)));
+        if(widest>176f) p.setTextSize(22f*176f/widest);
+        canvas.drawText(res.getString(LABELS[index]),104.5f,120f,p);
+        foreground[index]=result;
+        return result;
     }
 
     private static int unblend(int color,int base,int alpha) {
