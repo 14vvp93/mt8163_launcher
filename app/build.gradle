@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 27
-        versionName '0.27.0-v31-clean-dashboard'
+        versionCode 28
+        versionName '0.28.0-v32-media-widget'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

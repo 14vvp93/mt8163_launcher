@@ -23,6 +23,10 @@ public final class MainActivity extends Activity {
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
     private CarPreviewView car;
+    private MediaWidget media;
+    private View mediaPanel;
+    private TextView centreSwitch;
+    private boolean mediaMode, resumed, glRunning;
     private TextView clock, date, speed, rpm;
     private long lastDemoTick;
     private double demoSeconds;
@@ -60,6 +64,17 @@ public final class MainActivity extends Activity {
         View design = findViewById(R.id.design);
         car=findViewById(R.id.car_demo);
         car.setHomeMode();
+        mediaPanel=findViewById(R.id.media_panel);
+        centreSwitch=findViewById(R.id.centre_switch);
+        media=new MediaWidget(this,mediaPanel);
+        mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
+        centreSwitch.setOnClickListener(v -> {
+            mediaMode=!mediaMode;
+            getPreferences(MODE_PRIVATE).edit().putBoolean("media_mode",mediaMode).apply();
+            updateCentre();
+        });
+        if(mediaMode) { car.onPause(); car.setVisibility(View.GONE); }
+        updateCentre();
         ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
         screen.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float density = getResources().getDisplayMetrics().density;
@@ -100,6 +115,23 @@ public final class MainActivity extends Activity {
         immersive();
     }
 
+    private void updateCentre() {
+        centreSwitch.setText(mediaMode?"‹ Авто":"Медіа ›");
+        if(mediaMode) {
+            if(glRunning) { car.onPause(); glRunning=false; }
+            car.setVisibility(View.GONE);
+            mediaPanel.setVisibility(View.VISIBLE);
+            if(resumed) media.start();
+        } else {
+            media.stop();
+            mediaPanel.setVisibility(View.GONE);
+            car.setVisibility(View.VISIBLE);
+            if(resumed&&!glRunning) {
+                car.onResume(); glRunning=true; car.requestRender();
+            }
+        }
+    }
+
     private void updateGauges(int kmh, int rev) {
         if (kmh != previousSpeed) {
             speed.setText(Integer.toString(kmh));
@@ -128,7 +160,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        car.onResume(); car.requestRender();
+        resumed=true;
+        updateCentre();
         immersive();
         displayedMinute = -1;
         lastDemoTick=0;
@@ -139,7 +172,9 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         handler.removeCallbacks(demoTick);
         lastDemoTick=0;
-        car.onPause();
+        resumed=false;
+        media.stop();
+        if(glRunning) { car.onPause(); glRunning=false; }
         super.onPause();
     }
 
