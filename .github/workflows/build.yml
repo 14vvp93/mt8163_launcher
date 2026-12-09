@@ -1,12 +1,11 @@
 name: Android debug APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main, v9-paint-preview]
 permissions:
   contents: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
