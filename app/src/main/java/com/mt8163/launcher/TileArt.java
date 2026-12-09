@@ -49,14 +49,7 @@ final class TileArt {
         return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
     }
 
-    private static synchronized void prepare(Resources res) {
-        if(normal!=null) return;
-        Bitmap a=load(res,R.drawable.button_apps);
-        normal=clean(a,40,169,30,128);
-        // Both states have exactly the same dimensions, silhouette and content.
-        pressed=normal.copy(Bitmap.Config.ARGB_8888,true);
-        Canvas canvas=new Canvas(pressed);
-        canvas.scale(normal.getWidth()/209f,normal.getHeight()/161f);
+    private static Path outline() {
         Path rim=new Path();
         rim.moveTo(35,13);
         rim.lineTo(183,13);
@@ -68,6 +61,57 @@ final class TileArt {
         rim.lineTo(13,34);
         rim.cubicTo(15,20,23,13,35,13);
         rim.close();
+        return rim;
+    }
+
+    // The source WebP has an opaque black rectangle. Keep its graphite face
+    // opaque, but recover the exterior light as transparent pixels over any background.
+    private static Bitmap transparentPlate(Bitmap source,Path rim) {
+        int w=source.getWidth(),h=source.getHeight();
+        Bitmap mask=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        Canvas mc=new Canvas(mask);
+        mc.scale(w/209f,h/161f);
+        Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        pen.setColor(Color.WHITE);
+        mc.drawPath(rim,pen);
+        int[] inside=new int[w*h], halo=new int[w*h], pixels=new int[w*h];
+        mask.getPixels(inside,0,w,0,0,w,h);
+        mask.eraseColor(Color.TRANSPARENT);
+        pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeJoin(Paint.Join.ROUND);
+        pen.setStrokeWidth(20);
+        mc.drawPath(rim,pen);
+        mask.getPixels(halo,0,w,0,0,w,h);
+        source.getPixels(pixels,0,w,0,0,w,h);
+        for(int i=0;i<pixels.length;i++) {
+            int coverage=Color.alpha(inside[i]);
+            if(coverage==255) continue;
+            int c=pixels[i],red=Color.red(c),green=Color.green(c),blue=Color.blue(c);
+            int peak=Math.max(red,Math.max(green,blue));
+            // The glow was baked over black: reconstruct its alpha without
+            // removing dark graphite inside the actual tile.
+            int light=peak<=4?0:Math.round(peak*Color.alpha(halo[i])/255f);
+            int alpha=coverage+Math.round((255-coverage)*light/255f);
+            if(alpha==0) pixels[i]=Color.TRANSPARENT;
+            else pixels[i]=Color.argb(alpha,Math.min(255,Math.round(red*255f/alpha)),
+                    Math.min(255,Math.round(green*255f/alpha)),
+                    Math.min(255,Math.round(blue*255f/alpha)));
+        }
+        mask.recycle();
+        return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
+    }
+
+    private static synchronized void prepare(Resources res) {
+        if(normal!=null) return;
+        Bitmap a=load(res,R.drawable.button_apps);
+        Bitmap cleaned=clean(a,40,169,30,128);
+        Path rim=outline();
+        normal=transparentPlate(cleaned,rim);
+        cleaned.recycle();
+        // One silhouette, one size; only the red light differs.
+        pressed=normal.copy(Bitmap.Config.ARGB_8888,true);
+        Canvas canvas=new Canvas(pressed);
+        canvas.scale(normal.getWidth()/209f,normal.getHeight()/161f);
         Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
         glow.setStyle(Paint.Style.STROKE);
         glow.setStrokeJoin(Paint.Join.ROUND);
