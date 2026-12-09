@@ -47,10 +47,10 @@ final class DashboardStage {
         image.getPixels(original,0,W,0,0,W,H);
 
         // Remove only the baked top navigation/status icons. Retain the Mazda
-        // emblem, outside temperature, original panel bevel and red edge glow.
+        // emblem, original panel bevel and red edge glow. Temperature remains in telemetry.
         restore(image,original,47,11,250,49,false);
         restore(image,original,1028,10,1127,49,false);
-        restore(image,original,1141,11,1150,49,false);
+        restore(image,original,1141,11,1235,49,false);
 
         for(int[] n:SPEED_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
         for(int[] n:RPM_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
