@@ -10,7 +10,8 @@ public final class CarState {
     private boolean headlights, parkingLights, highBeam, frontFog, rearFog;
     private boolean hazards, turnLeft, turnRight;
     private long blinkStartedAt;
-    private float yaw=-35f;
+    static final float DEFAULT_YAW=-35f;
+    private float yaw=DEFAULT_YAW;
     private int wheelSpeedKph=0;
     private boolean reverse;
     public synchronized int getWheelSpeedKph() { return wheelSpeedKph; }
@@ -27,6 +28,8 @@ public final class CarState {
 
     public synchronized float getYaw() { return yaw; }
     public synchronized void rotate(float delta) { yaw=(yaw+delta)%360f; }
+    synchronized void setYaw(float angle) { yaw=angle%360f; }
+    static float homeDelta(float angle) { return (DEFAULT_YAW-angle+540f)%360f-180f; }
     public synchronized boolean isTurnLeftOn() { return turnLeft; }
     public synchronized boolean isTurnRightOn() { return turnRight; }
 

@@ -16,6 +16,8 @@ uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
 uniform float uCabin;
+uniform float uReflection;
+uniform sampler2D uCity;
 
 vec3 studio(vec3 dir, float rough) {
     vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
@@ -58,7 +60,39 @@ vec3 neonReflection(vec3 pos, vec3 n, vec3 ray, float edge, float glass) {
                      +bounce*(1.0-glass)+glassRim*glass);
 }
 
+// Approximate distant city reflection using the same skyline as the desktop.
+// One small mipmapped lookup, only on paint and glass.
+vec3 cityReflection(vec3 ray,float edge,float glass) {
+    float u=atan(ray.z,ray.x)*0.15915494+0.5;
+    float y=ray.y;
+    float band=smoothstep(-0.13,-0.02,y)*(1.0-smoothstep(0.25,0.52,y));
+    float t=clamp(0.96-(y+0.05)*2.15,0.03,0.97);
+    vec3 light=texture2D(uCity,vec2(u,t),mix(1.4,0.5,glass)).rgb;
+    light*=light;
+    float bright=smoothstep(0.025,0.42,max(light.r,max(light.g,light.b)));
+    float seam=smoothstep(0.0,0.045,u)*(1.0-smoothstep(0.955,1.0,u));
+    return light*bright*band*seam*mix(0.20,0.38,glass)*mix(0.65,1.25,edge);
+}
+
 void main() {
+    if (uReflection > 0.5) {
+        // Fade with height and footprint, keeping the mirror inside the wet stage.
+        float height=max(0.0,vPos.y);
+        float radius=length(vPos.xz/vec2(2.38,3.25));
+        float fade=(1.0-smoothstep(0.12,1.50,height))*
+                   (1.0-smoothstep(0.77,1.02,radius));
+        if(fade<0.008) discard;
+        vec3 n=normalize(vNormal);
+        float key=max(0.0,dot(n,vec3(-0.35,0.80,0.48)));
+        float streak=0.82+0.18*smoothstep(-0.35,0.35,sin(vPos.y*49.0+vPos.z*3.0));
+        vec3 col=sqrt(max(uColor.rgb,vec3(0.0)))*(0.34+0.40*key);
+        col+=vec3(0.30,0.018,0.025)*(0.35+0.65*abs(n.z))*uBodyPaint;
+        col+=min(uGlow,vec3(1.0))*0.48;
+        float alpha=0.30*fade*streak*mix(1.0,0.72,uWindowGlass);
+        // Blending is disabled for this depth-tested pass: store premultiplied RGBA.
+        gl_FragColor=vec4(clamp(col,0.0,1.0)*alpha,alpha);
+        return;
+    }
     if (uGroundShadow > 0.5) {
         vec2 p=abs(vUv*2.0-1.0);
         float radius=length(p*vec2(0.94,1.0));
@@ -160,10 +194,11 @@ void main() {
     if (uCabin > 0.5) linear += c.rgb * (0.22 + 0.18 * max(n.y,0.0));
     // Add light in linear space only to the painted body and window glass.
     // Lamp emission, tyre rubber, number plates and the underlying paint stay unchanged.
-    vec3 neon=vec3(0.0);
+    vec3 neon=vec3(0.0), city=vec3(0.0);
     if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
         neon=neonReflection(vPos,n,reflected,edge,uWindowGlass);
-        linear+=neon;
+        city=cityReflection(reflected,edge,uWindowGlass);
+        linear+=neon+city;
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
@@ -188,6 +223,7 @@ void main() {
         // Raise opacity only at bright reflected streaks so they remain visible
         // after glass blending; the rest of the window keeps its transparency.
         alpha+= (1.0-alpha)*0.36*smoothstep(0.06,0.60,neon.r);
+        alpha+=(1.0-alpha)*0.20*smoothstep(0.015,0.18,max(city.r,max(city.g,city.b)));
     }
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }
