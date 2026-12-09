@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 22
-        versionName '0.22.0-v26-transparent-tiles'
+        versionCode 23
+        versionName '0.23.0-v27-neon-reflections'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

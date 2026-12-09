@@ -24,6 +24,30 @@ vec3 studio(vec3 dir, float rough) {
     return mix(linearEnv, vec3(neutral), 0.18) * 1.18;
 }
 
+ // Analytic reflection of the red elliptical launcher stage and its horizon strip.
+ // All coordinates are world-space metres; the stage stays still when the car turns.
+ vec3 neonReflection(vec3 pos, vec3 n, vec3 ray, float edge, float glass) {
+     // Trace the mirror direction to the plane of the neon platform.
+     float down = -ray.y;
+     float t = clamp(max(pos.y,0.0)/max(down,0.04),0.0,8.0);
+     vec2 hit = (pos.xz + ray.xz*t)/vec2(2.57,2.35);
+     float distanceToRing = abs(length(hit)-1.0);
+     float valid = smoothstep(0.035,0.14,down)*(1.0-smoothstep(6.0,8.0,t));
+     float core = (1.0-smoothstep(0.018,0.085,distanceToRing))*valid;
+     float soft = (1.0-smoothstep(0.06,0.28,distanceToRing))*valid;
+
+     // Distant red strip: catches the hood, shoulder and roof as the normals turn.
+     float strip = (1.0-smoothstep(0.022,0.105,abs(ray.y-0.19)))
+                   * smoothstep(0.15,0.65,abs(ray.z))
+                   * smoothstep(0.42,1.12,pos.y);
+     float fresnel = mix(0.56,1.0,edge);
+     float reflection = (0.39*core + 0.075*soft + 0.17*strip)*fresnel;
+     // Small diffuse bounce at the bottom; never replace the base paint color.
+     float bounce = (1.0-smoothstep(0.20,0.95,pos.y))
+                  * (0.25+0.75*max(-n.y,0.0))*0.020;
+     return vec3(1.0,0.013,0.022)*(reflection*mix(1.0,0.48,glass)+bounce*(1.0-glass));
+ }
+
 void main() {
     if (uGroundShadow > 0.5) {
         vec2 p=abs(vUv*2.0-1.0);
@@ -98,6 +122,11 @@ void main() {
         float highlight = smoothstep(0.30, 0.82, brightness);
         float glassGlint = pow(max(dot(n,normalize(key+v)),0.0),72.0);
         linear = c.rgb * 0.65 + sharpEnv * (0.065 + 0.24 * edge) * highlight + vec3(0.22) * glassGlint;
+    }
+    // Add light in linear space only to the painted body and window glass.
+    // Lamp emission, tyre rubber, number plates and the underlying paint stay unchanged.
+    if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
+        linear += neonReflection(vPos,n,reflected,edge,uWindowGlass);
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
