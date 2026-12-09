@@ -128,7 +128,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     private static final class Material {
         final float[] color, onColor, glow;
-        final float metal, rough, coat, coatRough;
+        final float metal, rough, coat, coatRough, cabin;
         final String name;
         final boolean blend, textured, halo, bodyPaint, windowGlass;
         Material(JSONObject j, JSONObject lights, JSONObject paint) throws Exception {
@@ -138,6 +138,9 @@ public final class CarPreviewView extends GLSurfaceView {
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
             bodyPaint = "carpaint".equalsIgnoreCase(materialName);
+            cabin = "interior".equalsIgnoreCase(materialName)?1f:
+                    materialName.contains("woven insert")||materialName.equals("Cargo carpet")?2f:
+                    materialName.startsWith("Door card")||materialName.startsWith("Cargo ")||materialName.startsWith("CABIN_")?3f:0f;
             windowGlass = "windowglass".equalsIgnoreCase(materialName);
             boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
             if(bodyPaint && paint != null) p = paint;
@@ -286,7 +289,7 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, texture, studio;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, texture, studio;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -311,7 +314,7 @@ public final class CarPreviewView extends GLSurfaceView {
             glowUniform=uniform("uGlow"); metalUniform=uniform("uMetal"); roughUniform=uniform("uRough");
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
-            haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow");
+            haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow"); cabinUniform=uniform("uCabin");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
@@ -367,6 +370,24 @@ public final class CarPreviewView extends GLSurfaceView {
                             } else (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
                             if(group.panel==CarState.Panel.TRUNK && m.name.equals("FOG_REAR")) opaque.add(g.mesh(p,group,reverseMat,true));
                         }
+                    }
+                }
+                // Small, material-batched interior details fixed to the original body.
+                Group cabinGroup=null;
+                for(Group group:groups) if(group.panel==null&&!group.wheel) { cabinGroup=group; break; }
+                if(cabinGroup!=null) {
+                    for(CabinDetails.Batch batch:CabinDetails.create()) {
+                        JSONObject materialJson=new JSONObject();
+                        materialJson.put("name",batch.name);
+                        JSONObject pbr=new JSONObject();
+                        JSONArray rgba=new JSONArray();
+                        for(float channel:batch.color) rgba.put((double)channel);
+                        pbr.put("baseColorFactor",rgba);
+                        pbr.put("metallicFactor",(double)batch.metal);
+                        pbr.put("roughnessFactor",(double)batch.rough);
+                        materialJson.put("pbrMetallicRoughness",pbr);
+                        Material material=new Material(materialJson,lights,null);
+                        opaque.add(new Mesh(cabinGroup,material,batch.vertices(),batch.indices(),new float[]{0,.7f,0}));
                     }
                 }
                 if(homeMode) {
@@ -601,6 +622,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
             GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
+            GLES20.glUniform1f(cabinUniform,mat.cabin);
             float[] override=mat.bodyPaint?PaintSettings.linearColor():null;
             GLES20.glUniform4fv(colorUniform,1,override!=null?override:lampOn?mat.onColor:mat.color,0);
             GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);

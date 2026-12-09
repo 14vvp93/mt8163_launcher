@@ -2,6 +2,7 @@ precision mediump float;
 varying mediump vec3 vNormal;
 varying mediump vec3 vPos;
 varying mediump vec2 vUv;
+varying mediump vec3 vLocal;
 uniform vec4 uColor;
 uniform vec3 uGlow;
 uniform float uMetal;
@@ -14,6 +15,7 @@ uniform float uHalo;
 uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
+uniform float uCabin;
 
 vec3 studio(vec3 dir, float rough) {
     vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
@@ -76,6 +78,28 @@ void main() {
         vec4 tex = texture2D(uTexture, vUv);
         c *= vec4(tex.rgb * tex.rgb, tex.a);
     }
+    // Model-local upholstery pattern follows the seats and animated door cards.
+    // Broad panels and restrained micro-pattern keep the detail readable at launcher size.
+    if (uCabin > 0.5 && uCabin < 2.5) {
+        float fabric = 1.0;
+        float insert = 1.0;
+        float seam = 0.0;
+        if (uCabin < 1.5) {
+            float side = abs(vLocal.z);
+            float seats = smoothstep(0.095,0.16,side)*(1.0-smoothstep(0.58,0.64,side))
+                * smoothstep(0.34,0.44,vLocal.y)*(1.0-smoothstep(1.22,1.30,vLocal.y))
+                * smoothstep(-1.40,-1.32,vLocal.x)*(1.0-smoothstep(0.38,0.45,vLocal.x));
+            fabric = seats;
+            float offset = abs(side-0.353);
+            insert = 1.0-smoothstep(0.125,0.155,offset);
+            seam = (1.0-smoothstep(0.0025,0.006,abs(offset-0.146)))*seats;
+            c.rgb *= mix(1.0,1.0+0.54*insert,seats);
+        }
+        vec3 cell=abs(fract(vLocal*42.0)-0.5);
+        float weave=(cell.x+cell.y+cell.z-0.75)*0.12;
+        c.rgb *= 1.0+fabric*weave;
+        c.rgb += vec3(0.017,0.018,0.020)*seam;
+    }
     vec3 n = normalize(vNormal);
     if (!gl_FrontFacing) n = -n;
     // Orthographic camera: one view direction, matching the lowered camera.
@@ -123,6 +147,8 @@ void main() {
         float glassGlint = pow(max(dot(n,normalize(key+v)),0.0),72.0);
         linear = c.rgb * 0.65 + sharpEnv * (0.065 + 0.24 * edge) * highlight + vec3(0.22) * glassGlint;
     }
+    // Soft cabin fill reveals the dark trim without changing exterior or lamp materials.
+    if (uCabin > 0.5) linear += c.rgb * (0.22 + 0.18 * max(n.y,0.0));
     // Add light in linear space only to the painted body and window glass.
     // Lamp emission, tyre rubber, number plates and the underlying paint stay unchanged.
     if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
