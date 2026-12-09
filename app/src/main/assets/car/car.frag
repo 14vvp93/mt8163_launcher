@@ -146,7 +146,7 @@ void main() {
         c.rgb += vec3(0.017,0.018,0.020)*seam;
     }
     vec3 n=normalize(vNormal);
-    vec3 v=normalize(vec3(0.0,0.705,7.0));
+    vec3 v=normalize(vec3(0.0,0.6555,7.0));
     // Orient double-sided material normals toward the actual view.
     if(dot(n,v)<0.0) n=-n;
     float nv=clamp(dot(n,v),0.0,1.0);

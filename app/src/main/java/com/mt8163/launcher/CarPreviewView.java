@@ -649,13 +649,13 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glViewport(0,0,width,height);
             float aspect=(float)width/Math.max(1,height);
             // Home rectangle: (350,146)-(930,414) in the 1280x720 artwork.
-            // Platform centre (640,363), 121 pixels/metre, pitch atan(0.705/7).
+            // Platform centre (640,363), 121 pixels/metre, pitch atan(0.6555/7).
             // Centre of the ground projects onto the centre of the ellipse at every yaw.
             float zoom=1.10f;
             float half=(homeMode?580f/(2f*110f):Math.max(2.9f,1.75f*aspect))/zoom;
-            float target=homeMode?.7587f/zoom:.8f;
+            float target=homeMode?0.75818f/zoom:.8f;
             Matrix.orthoM(projection,0,-half,half,-half/aspect,half/aspect,.1f,30f);
-            Matrix.setLookAtM(camera,0,0,target+.705f,7,0,target,0,0,1,0);
+            Matrix.setLookAtM(camera,0,0,target+0.6555f,7,0,target,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
             System.arraycopy(vp,0,mirrorVp,0,16);
             // True mirror about the ground plane. The fragment shader fades the
