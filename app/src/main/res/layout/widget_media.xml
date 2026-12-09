@@ -1,41 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="536dp" android:layout_height="250dp"
-    android:background="@drawable/media_panel" android:padding="16dp">
-    <FrameLayout android:layout_width="152dp" android:layout_height="152dp"
-        android:background="#202126">
+    android:layout_width="536dp" android:layout_height="230dp"
+    android:background="@drawable/media_panel">
+    <FrameLayout android:layout_width="144dp" android:layout_height="144dp"
+        android:layout_marginLeft="29dp" android:layout_marginTop="23dp"
+        android:background="@drawable/media_cover" android:padding="5dp">
         <ImageView android:id="@+id/media_art" android:layout_width="match_parent"
             android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Обкладинка" />
         <TextView android:id="@+id/media_placeholder" android:layout_width="match_parent"
             android:layout_height="match_parent" android:gravity="center" android:text="♫"
-            android:textColor="#E84B55" android:textSize="76dp" />
+            android:textColor="#C8CDD6" android:textSize="72dp" android:shadowColor="#D0C90920"
+            android:shadowRadius="8" android:shadowDx="0" android:shadowDy="2"/>
     </FrameLayout>
-    <TextView android:id="@+id/media_title" android:layout_width="330dp" android:layout_height="62dp"
-        android:layout_marginLeft="172dp" android:gravity="center_vertical" android:maxLines="2"
-        android:ellipsize="end" android:fontFamily="sans-serif-medium" android:textColor="#FFFFFF" android:textSize="23dp" />
-    <TextView android:id="@+id/media_artist" android:layout_width="330dp" android:layout_height="36dp"
-        android:layout_marginLeft="172dp" android:layout_marginTop="64dp" android:gravity="center_vertical"
-        android:maxLines="1" android:ellipsize="end" android:textColor="#B9BDC8" android:textSize="17dp" />
-    <LinearLayout android:layout_width="330dp" android:layout_height="52dp" android:layout_marginLeft="172dp"
-        android:layout_marginTop="106dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <TextView android:id="@+id/media_previous" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:gravity="center" android:text="|◀" android:textSize="27dp" android:textColor="#FFFFFF"
+    <TextView android:id="@+id/media_title" android:layout_width="320dp" android:layout_height="56dp"
+        android:layout_marginLeft="190dp" android:layout_marginTop="21dp"
+        android:gravity="center_vertical" android:maxLines="2" android:ellipsize="end"
+        android:fontFamily="sans-serif-condensed" android:textStyle="bold|italic"
+        android:includeFontPadding="false" android:textColor="#F5F6F8" android:textSize="25dp"
+        android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" />
+    <TextView android:id="@+id/media_artist" android:layout_width="320dp" android:layout_height="26dp"
+        android:layout_marginLeft="190dp" android:layout_marginTop="79dp"
+        android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end"
+        android:fontFamily="sans-serif-condensed" android:textColor="#C3C6CE" android:textSize="18dp" />
+    <LinearLayout android:layout_width="320dp" android:layout_height="48dp" android:layout_marginLeft="190dp"
+        android:layout_marginTop="116dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/media_previous" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:src="@drawable/media_prev" android:scaleType="centerInside" android:padding="10dp"
             android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Попередній трек" />
-        <TextView android:id="@+id/media_play" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginLeft="10dp" android:layout_marginRight="10dp" android:gravity="center"
-            android:text="▶" android:textSize="30dp" android:textColor="#FFFFFF"
-            android:background="@drawable/media_button" android:clickable="true" android:focusable="true" />
-        <TextView android:id="@+id/media_next" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:gravity="center" android:text="▶|" android:textSize="27dp" android:textColor="#FFFFFF"
+        <ImageView android:id="@+id/media_play" android:layout_width="0dp" android:layout_weight="1.12" android:layout_height="match_parent"
+            android:layout_marginLeft="5dp" android:layout_marginRight="5dp"
+            android:src="@drawable/media_play" android:scaleType="centerInside" android:padding="9dp"
+            android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Відтворити" />
+        <ImageView android:id="@+id/media_next" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:src="@drawable/media_next" android:scaleType="centerInside" android:padding="10dp"
             android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Наступний трек" />
     </LinearLayout>
-    <SeekBar android:id="@+id/media_seek" android:layout_width="match_parent" android:layout_height="32dp"
-        android:layout_marginTop="158dp" android:progressTint="#FF303C" android:thumbTint="#FF5360"
-        android:progressBackgroundTint="#44454B" android:contentDescription="Позиція відтворення" />
-    <TextView android:id="@+id/media_time" android:layout_width="250dp" android:layout_height="28dp"
-        android:layout_marginTop="190dp" android:gravity="center_vertical" android:textColor="#BEC1C9" android:textSize="16dp" />
-    <TextView android:id="@+id/media_open" android:layout_width="230dp" android:layout_height="30dp"
-        android:layout_gravity="right" android:layout_marginTop="190dp" android:gravity="center"
+    <SeekBar android:id="@+id/media_seek" android:layout_width="488dp" android:layout_height="26dp"
+        android:layout_marginLeft="24dp" android:layout_marginTop="164dp"
+        android:progressTint="#FF293B" android:thumbTint="#FF7078"
+        android:progressBackgroundTint="#4A4C55" android:contentDescription="Позиція відтворення" />
+    <TextView android:id="@+id/media_time" android:layout_width="232dp" android:layout_height="26dp"
+        android:layout_marginLeft="36dp" android:layout_marginTop="190dp" android:gravity="center_vertical"
+        android:fontFamily="sans-serif-condensed" android:fontFeatureSettings="tnum"
+        android:textColor="#E1E3E8" android:textSize="17dp" />
+    <TextView android:id="@+id/media_open" android:layout_width="222dp" android:layout_height="30dp"
+        android:layout_marginLeft="278dp" android:layout_marginTop="187dp" android:gravity="center"
+        android:fontFamily="sans-serif-condensed" android:textStyle="italic"
         android:background="@drawable/media_button" android:textColor="#FFFFFF" android:textSize="17dp"
         android:clickable="true" android:focusable="true" />
 </FrameLayout>

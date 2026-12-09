@@ -28,7 +28,8 @@ final class MediaWidget {
     private final MediaSessionManager manager;
     private final ComponentName listener;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final TextView title,artist,previous,play,next,time,open;
+    private final TextView title,artist,time,open;
+    private final ImageView previous,play,next;
     private final ImageView art;
     private final View placeholder;
     private final SeekBar seek;
@@ -155,7 +156,7 @@ final class MediaWidget {
         if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
         art.setImageBitmap(cover);
         placeholder.setVisibility(cover==null?View.VISIBLE:View.GONE);
-        play.setText(playing(state)?"Ⅱ":"▶");
+        play.setImageResource(playing(state)?R.drawable.media_pause:R.drawable.media_play);
         play.setContentDescription(playing(state)?"Пауза":"Відтворити");
         enable(previous,supports(PlaybackState.ACTION_SKIP_TO_PREVIOUS));
         enable(next,supports(PlaybackState.ACTION_SKIP_TO_NEXT));
