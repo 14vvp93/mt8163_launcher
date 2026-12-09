@@ -544,12 +544,12 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glViewport(0,0,width,height);
             float aspect=(float)width/Math.max(1,height);
             // Home rectangle: (350,146)-(930,414) in the 1280x720 artwork.
-            // Platform centre (640,363), 110 pixels/metre, pitch atan(1.05/7).
+            // Platform centre (640,363), 110 pixels/metre, pitch atan(0.80/7).
             // Centre of the ground projects onto the centre of the ellipse at every yaw.
             float half=homeMode?580f/(2f*110f):Math.max(2.9f,1.75f*aspect);
-            float target=homeMode?.763f:.8f;
+            float target=homeMode?.760f:.8f;
             Matrix.orthoM(projection,0,-half,half,-half/aspect,half/aspect,.1f,30f);
-            Matrix.setLookAtM(camera,0,0,target+1.05f,7,0,target,0,0,1,0);
+            Matrix.setLookAtM(camera,0,0,target+.80f,7,0,target,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
         }
         @Override public void onDrawFrame(GL10 gl) {

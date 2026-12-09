@@ -103,7 +103,7 @@ void main() {
     vec3 n = normalize(vNormal);
     if (!gl_FrontFacing) n = -n;
     // Orthographic camera: one view direction, matching the lowered camera.
-    vec3 v = normalize(vec3(0.0, 1.05, 7.0));
+    vec3 v = normalize(vec3(0.0, 0.80, 7.0));
     float nv = max(dot(n, v), 0.0);
     float edge = pow(1.0 - nv, 5.0);
     vec3 reflected = reflect(-v, n);
