@@ -8,9 +8,11 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 37
-        versionName '0.37.0-v41-courtesy-welcome'
+        versionCode 38
+        versionName '0.38.0-v42-adaptive-render'
     }
+    // mmap the original model directly from the installed APK.
+    aaptOptions { noCompress 'glb' }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

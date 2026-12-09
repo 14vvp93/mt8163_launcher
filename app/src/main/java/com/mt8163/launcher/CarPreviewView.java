@@ -1,6 +1,7 @@
 package com.mt8163.launcher;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.opengl.GLES20;
@@ -14,6 +15,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -35,6 +39,7 @@ public final class CarPreviewView extends GLSurfaceView {
     static CarState sharedState() { return SHARED_STATE; }
     private volatile boolean homeMode;
     private final Runnable nextFrame=this::requestRender;
+    private volatile int frameInterval=33;
     private static final long RETURN_DELAY=2500L, RETURN_DURATION=850L;
     private long returnStart;
     private float returnYaw, returnDelta;
@@ -44,7 +49,7 @@ public final class CarPreviewView extends GLSurfaceView {
             float eased=t*t*(3f-2f*t);
             SHARED_STATE.setYaw(t>=1f?CarState.DEFAULT_YAW:returnYaw+returnDelta*eased);
             requestRender();
-            if(t<1f) postDelayed(this,33);
+            if(t<1f) postDelayed(this,frameInterval);
         }
     };
     private final Runnable beginReturn=() -> {
@@ -207,7 +212,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final CarState.Panel panel;
         final float[] pivot, axis;
         final float angle, duration;
-        final float[] model=new float[16], mvp=new float[16];
+        final float[] model=new float[16], mvp=new float[16], mirrorMvp=new float[16];
         float progress;
         boolean wheel;
         Group(JSONObject node, JSONObject config) throws Exception {
@@ -252,19 +257,59 @@ public final class CarPreviewView extends GLSurfaceView {
         }
     }
 
+    // The GLB is packaged uncompressed: map its APK range rather than making
+    // multiple copies of the entire model on the Java heap.
+    private static ByteBuffer modelData(Context context) throws Exception {
+        String name="car/mazda_bk.glb";
+        try(AssetFileDescriptor fd=context.getAssets().openFd(name);
+                FileInputStream in=fd.createInputStream()) {
+            return in.getChannel().map(FileChannel.MapMode.READ_ONLY,
+                    fd.getStartOffset(),fd.getLength());
+        } catch(IOException e) {
+            // Compatibility fallback for an externally repackaged compressed APK.
+            return ByteBuffer.wrap(read(context,name));
+        }
+    }
+
     /** Only the validated, tightly packed GLB format produced for this project. */
     private static final class Glb {
         final JSONObject json;
         final ByteBuffer data;
         final int bin;
-        Glb(byte[] bytes) throws Exception {
-            data=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-            if(data.getInt(0)!=0x46546c67 || data.getInt(4)!=2 || data.getInt(8)!=bytes.length
-                    || data.getInt(16)!=0x4e4f534a) throw new IllegalArgumentException("Invalid GLB");
+        private ByteBuffer vertexScratch,indexScratch;
+        Glb(ByteBuffer bytes) throws Exception {
+            data=bytes.order(ByteOrder.LITTLE_ENDIAN);
+            if(data.limit()<28 || data.getInt(0)!=0x46546c67 || data.getInt(4)!=2
+                    || data.getInt(8)!=data.limit() || data.getInt(16)!=0x4e4f534a)
+                throw new IllegalArgumentException("Invalid GLB");
             int len=data.getInt(12);
-            json=new JSONObject(new String(bytes,20,len,"UTF-8"));
+            if(len<0 || len>data.limit()-28) throw new IllegalArgumentException("Invalid GLB JSON length");
+            byte[] jsonBytes=new byte[len];
+            ByteBuffer copy=data.duplicate();
+            copy.position(20); copy.get(jsonBytes);
+            json=new JSONObject(new String(jsonBytes,"UTF-8"));
             if(data.getInt(24+len)!=0x004e4942) throw new IllegalArgumentException("Missing BIN");
             bin=28+len;
+        }
+        private ByteBuffer scratch(ByteBuffer buffer,int bytes) {
+            if(buffer==null||buffer.capacity()<bytes) {
+                int size=4096;
+                while(size<bytes) size*=2;
+                buffer=ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder());
+            }
+            buffer.clear();
+            buffer.limit(bytes);
+            return buffer;
+        }
+        // glBufferData copies the supplied bytes before returning, so each
+        // upload can reuse these staging buffers without keeping CPU meshes.
+        FloatBuffer vertices(int count) {
+            vertexScratch=scratch(vertexScratch,count*32);
+            return vertexScratch.asFloatBuffer();
+        }
+        ShortBuffer indices(int count) {
+            indexScratch=scratch(indexScratch,count*2);
+            return indexScratch.asShortBuffer();
         }
         JSONObject accessor(int i) throws Exception { return json.getJSONArray("accessors").getJSONObject(i); }
         JSONObject view(int i) throws Exception { return json.getJSONArray("bufferViews").getJSONObject(i); }
@@ -275,7 +320,10 @@ public final class CarPreviewView extends GLSurfaceView {
         Bitmap bitmap() throws Exception {
             JSONObject image=json.getJSONArray("images").getJSONObject(0);
             JSONObject v=view(image.getInt("bufferView"));
-            return BitmapFactory.decodeByteArray(data.array(),bin+v.optInt("byteOffset"),v.getInt("byteLength"));
+            byte[] encoded=new byte[v.getInt("byteLength")];
+            ByteBuffer copy=data.duplicate();
+            copy.position(bin+v.optInt("byteOffset")); copy.get(encoded);
+            return BitmapFactory.decodeByteArray(encoded,0,encoded.length);
         }
         Mesh mesh(JSONObject primitive,Group group,Material mat) throws Exception { return mesh(primitive,group,mat,false); }
         Mesh mesh(JSONObject primitive,Group group,Material mat,boolean mirror) throws Exception {
@@ -285,7 +333,7 @@ public final class CarPreviewView extends GLSurfaceView {
             if(n>65535 || norm.getInt("count")!=n) throw new IllegalArgumentException("Vertex count");
             int po=offset(pos), no=offset(norm);
             int uv=a.has("TEXCOORD_0")?offset(accessor(a.getInt("TEXCOORD_0"))):-1;
-            FloatBuffer vertices=ByteBuffer.allocateDirect(n*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            FloatBuffer vertices=vertices(n);
             float[] center=new float[3];
             for(int i=0;i<n;i++) {
                 for(int k=0;k<3;k++) { float v=f(po+i*12+k*4); if(mirror&&k==2) v=-v; vertices.put(v); center[k]+=v/n; }
@@ -296,7 +344,7 @@ public final class CarPreviewView extends GLSurfaceView {
             JSONObject idx=accessor(primitive.getInt("indices"));
             int count=idx.getInt("count"), off=offset(idx), type=idx.getInt("componentType");
             if(type!=5125 && type!=5123) throw new IllegalArgumentException("Index type");
-            ShortBuffer indices=ByteBuffer.allocateDirect(count*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+            ShortBuffer indices=indices(count);
             for(int i=0;i<count;i++) {
                 int index=mirror?(i%3==1?i+1:i%3==2?i-1:i):i;
                 int v=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
@@ -320,7 +368,10 @@ public final class CarPreviewView extends GLSurfaceView {
         Mesh groundShadow;
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
         final float[] zero=new float[3];
-        final float[] mirrorVp=new float[16], mirrorMvp=new float[16];
+        final float[] mirrorVp=new float[16];
+        final FramePacer pacer=new FramePacer();
+        float[] framePaint;
+        boolean previousContinuous;
         boolean reflecting;
         // Courtesy lighting and the one-shot welcome are renderer-only.
         // They never write to the shared vehicle/CANBUS lamp state.
@@ -362,7 +413,7 @@ public final class CarPreviewView extends GLSurfaceView {
             cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
             try {
-                Glb g=new Glb(read(context,"car/mazda_bk.glb"));
+                Glb g=new Glb(modelData(context));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
                 JSONObject panels=settings.getJSONObject("panels"), lights=settings.getJSONObject("lights");
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
@@ -457,6 +508,8 @@ public final class CarPreviewView extends GLSurfaceView {
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             previousFrame=0;
             wasMoving=false;
+            previousContinuous=false;
+            pacer.reset(); frameInterval=33;
             cabinLight=state.areCabinDoorsOpen()?1f:0f;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
@@ -485,8 +538,8 @@ public final class CarPreviewView extends GLSurfaceView {
             for(int dest=0;dest<5;dest++) {
                 if(sizes[dest]==0) continue;
                 int[] remap=new int[n];java.util.Arrays.fill(remap,-1);
-                FloatBuffer v=ByteBuffer.allocateDirect(Math.min(n,sizes[dest])*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
-                ShortBuffer idx=ByteBuffer.allocateDirect(sizes[dest]*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+                FloatBuffer v=g.vertices(Math.min(n,sizes[dest]));
+                ShortBuffer idx=g.indices(sizes[dest]);
                 float[] pivot=dest==4?body.pivot:wheels[dest].pivot;
                 int unique=0;
                 for(int i=0;i<count;i+=3) if(bucket[i/3]==dest) for(int t=0;t<3;t++) {
@@ -630,6 +683,8 @@ public final class CarPreviewView extends GLSurfaceView {
 
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
+            long frameGap=previousFrame==0?0:now-previousFrame;
+            framePaint=PaintSettings.linearColor();
             yaw=state.getYaw();
             int speed=state.getWheelSpeedKph();
             wheelAngle=state.getWheelAngle(now);
@@ -669,6 +724,7 @@ public final class CarPreviewView extends GLSurfaceView {
                     Matrix.rotateM(g.model,0,g.angle*t,g.axis[0],g.axis[1],g.axis[2]);
                 }
                 Matrix.multiplyMM(g.mvp,0,vp,0,g.model,0);
+                if(homeMode) Matrix.multiplyMM(g.mirrorMvp,0,mirrorVp,0,g.model,0);
             }
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
             if(homeMode) {
@@ -693,8 +749,15 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             wasMoving=moving;
             removeCallbacks(nextFrame);
-            if(moving || speed>0) postDelayed(nextFrame,33);
-            else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(SystemClock.elapsedRealtime()));
+            long end=SystemClock.elapsedRealtime();
+            boolean continuous=moving||speed>0;
+            if(continuous) {
+                // Learn only from consecutive animated frames, never idle gaps.
+                if(previousContinuous) pacer.sample(end-now,frameGap);
+                frameInterval=pacer.interval();
+                postDelayed(nextFrame,Math.max(1L,frameInterval-(end-now)));
+            } else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(end));
+            previousContinuous=continuous;
         }
         // Compressed, depth-tested mirror of the existing exterior. No FBO,
         // extra geometry, blur texture or readback. Premultiplied output is
@@ -713,11 +776,6 @@ public final class CarPreviewView extends GLSurfaceView {
 
         private void draw(Mesh m,long now) {
             Material mat=m.material;
-            if(reflecting) {
-                Matrix.multiplyMM(mirrorMvp,0,mirrorVp,0,m.group.model,0);
-                GLES20.glUniformMatrix4fv(matrixUniform,1,false,mirrorMvp,0);
-            } else GLES20.glUniformMatrix4fv(matrixUniform,1,false,m.group.mvp,0);
-            GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
             boolean lampOn=lit(mat.name,now);
             float welcome=0f;
             if(!lampOn) {
@@ -728,12 +786,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 }
             }
             if(mat.halo && !lampOn && welcome<.003f) return;
-            GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
-            GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
+            GLES20.glUniformMatrix4fv(matrixUniform,1,false,reflecting?m.group.mirrorMvp:m.group.mvp,0);
+            GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
             GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
-            GLES20.glUniform1f(cabinUniform,mat.cabin);
-            float[] override=mat.bodyPaint?PaintSettings.linearColor():null;
+            float[] override=mat.bodyPaint?framePaint:null;
             float[] color=override!=null?override:lampOn?mat.onColor:mat.color;
             float[] glow=lampOn?mat.glow:zero;
             if(welcome>.003f) {
@@ -745,9 +802,16 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             GLES20.glUniform4fv(colorUniform,1,color,0);
             GLES20.glUniform3fv(glowUniform,1,glow,0);
-            GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
-            GLES20.glUniform1f(metalUniform,mat.metal); GLES20.glUniform1f(roughUniform,mat.rough);
-            GLES20.glUniform1f(texturedUniform,mat.textured?1:0);
+            // The mirror branch uses only color, glow, paint and glass.
+            if(!reflecting) {
+                GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
+                GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
+                GLES20.glUniform1f(cabinUniform,mat.cabin);
+                GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
+                GLES20.glUniform1f(metalUniform,mat.metal);
+                GLES20.glUniform1f(roughUniform,mat.rough);
+                GLES20.glUniform1f(texturedUniform,mat.textured?1:0);
+            }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,m.vbo);
             GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,32,0);
             GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,32,12);
