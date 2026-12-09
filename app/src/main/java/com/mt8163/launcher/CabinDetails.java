@@ -83,6 +83,33 @@ final class CabinDetails {
         }
     }
 
+    // Seal the engine-side opening behind the original dashboard. X points
+    // forward; the measured cabin-facing dashboard lies around X=.52-.67.
+    // Keep the new surfaces forward of that face, inside the body, and
+    // attach them to BODY rather than to the rotating doors.
+    private static void footwellClosure(Batch trim,Batch dark) {
+        // Firewall slopes forward towards the floor, out of the pedal space.
+        dark.quad(p(.94f,.29f,-.69f),p(.94f,.29f,.69f),
+                  p(.74f,.86f,.69f),p(.74f,.86f,-.69f));
+        // Close the top edge beneath the original dashboard.
+        dark.quad(p(.74f,.86f,-.69f),p(.74f,.86f,.69f),
+                  p(.87f,.91f,.64f),p(.87f,.91f,-.64f));
+        for(int s:new int[]{-1,1}) {
+            float z=s*.69f,inner=s*.61f;
+            // Inboard dash end cap: tapered to follow the A-pillar.
+            trim.quad(p(.60f,.62f,z),p(.84f,.62f,z),
+                      p(.78f,.87f,inner),p(.58f,.87f,inner));
+            // Narrow return towards the firewall, not into the door opening.
+            trim.quad(p(.84f,.62f,z),p(.92f,.35f,z),
+                      p(.94f,.29f,inner),p(.74f,.86f,inner));
+            // Lower kick panel closes the sightline into the fender.
+            dark.quad(p(.70f,.32f,z),p(.92f,.35f,z),
+                      p(.84f,.62f,z),p(.60f,.62f,z));
+            dark.quad(p(.70f,.32f,z),p(.94f,.29f,inner),
+                      p(.92f,.35f,z),p(.70f,.32f,inner));
+        }
+    }
+
     // Keep the original dashboard and steering assembly: no overlapping overlays.
     static Batch[] create() {
         Batch trim=new Batch("CABIN_plastic",.036f,.038f,.043f,0,.77f);
@@ -91,6 +118,7 @@ final class CabinDetails {
         Batch red=new Batch("CABIN_buckle",.44f,.018f,.022f,0,.55f);
 
         // Original dashboard, vents, instruments and steering wheel stay untouched.
+        footwellClosure(trim,dark);
         // Centre tunnel, shift boot/lever, handbrake and cup holders.
         box(trim,.045f,.352f,0,.78f,.15f,.165f,.035f);
         box(dark,.215f,.435f,0,.15f,.035f,.125f,.014f);
