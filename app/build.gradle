@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 32
-        versionName '0.32.0-v36-city-silver-icons'
+        versionCode 33
+        versionName '0.33.0-v37-lower-camera'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
