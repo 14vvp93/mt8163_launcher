@@ -322,12 +322,17 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] zero=new float[3];
         final float[] mirrorVp=new float[16], mirrorMvp=new float[16];
         boolean reflecting;
+        // Courtesy lighting and the one-shot welcome are renderer-only.
+        // They never write to the shared vehicle/CANBUS lamp state.
+        float cabinLight, parkingWelcome, headWelcome, neonLevel=1f;
+        long welcomeStart=-1;
+        final float[] welcomeGlow=new float[3], welcomeColor=new float[4];
         float yaw=-35;
         long previousFrame;
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, texture, studio, city;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, texture, studio, city;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -354,6 +359,7 @@ public final class CarPreviewView extends GLSurfaceView {
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow"); cabinUniform=uniform("uCabin");
             reflectionUniform=uniform("uReflection"); cityUniform=uniform("uCity");
+            cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(read(context,"car/mazda_bk.glb"));
@@ -451,6 +457,7 @@ public final class CarPreviewView extends GLSurfaceView {
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             previousFrame=0;
             wasMoving=false;
+            cabinLight=state.areCabinDoorsOpen()?1f:0f;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
         }
@@ -600,6 +607,27 @@ public final class CarPreviewView extends GLSurfaceView {
             System.arraycopy(vp,0,mirrorVp,0,16);
             Matrix.scaleM(mirrorVp,0,1f,-.24f,1f);
         }
+        private float smooth(float a,float b,float value) {
+            float t=Math.max(0f,Math.min(1f,(value-a)/(b-a)));
+            return t*t*(3f-2f*t);
+        }
+
+        private boolean updateLighting(long now,float dt) {
+            float target=state.areCabinDoorsOpen()?1f:0f;
+            // Fade in over ~330 ms; fade out over ~700 ms.
+            float step=Math.min(.10f,dt)/(target>cabinLight?.33f:.70f);
+            cabinLight+=Math.max(-step,Math.min(step,target-cabinLight));
+            if(Math.abs(target-cabinLight)<.001f) cabinLight=target;
+
+            if(homeMode&&welcomeStart<0) welcomeStart=now;
+            float t=homeMode?(now-welcomeStart)/1000f:2f;
+            parkingWelcome=.78f*smooth(0f,.32f,t)*(1f-smooth(1.12f,1.70f,t));
+            headWelcome=.55f*smooth(.34f,.70f,t)*(1f-smooth(1.0f,1.52f,t));
+            neonLevel=.64f+.36f*smooth(0f,.62f,t)
+                    +.24f*smooth(.25f,.72f,t)*(1f-smooth(.86f,1.70f,t));
+            return cabinLight!=target || (homeMode&&t<1.70f);
+        }
+
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
             yaw=state.getYaw();
@@ -607,10 +635,12 @@ public final class CarPreviewView extends GLSurfaceView {
             wheelAngle=state.getWheelAngle(now);
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
-            boolean moving=false;
+            boolean moving=updateLighting(now,dt);
             GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             GLES20.glUseProgram(program);
+            GLES20.glUniform1f(cabinLightUniform,cabinLight);
+            GLES20.glUniform1f(neonLevelUniform,neonLevel);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
             GLES20.glUniform1i(textureUniform,0);
@@ -689,15 +719,32 @@ public final class CarPreviewView extends GLSurfaceView {
             } else GLES20.glUniformMatrix4fv(matrixUniform,1,false,m.group.mvp,0);
             GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
             boolean lampOn=lit(mat.name,now);
-            if(mat.halo && !lampOn) return;
+            float welcome=0f;
+            if(!lampOn) {
+                switch(mat.name) {
+                    case "HEADLIGHTS": welcome=headWelcome; break;
+                    case "PARKING_FRONT": case "PARKING_REAR":
+                    case "PLATE_LIGHT": welcome=parkingWelcome; break;
+                }
+            }
+            if(mat.halo && !lampOn && welcome<.003f) return;
             GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
             GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
             GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
             GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
             GLES20.glUniform1f(cabinUniform,mat.cabin);
             float[] override=mat.bodyPaint?PaintSettings.linearColor():null;
-            GLES20.glUniform4fv(colorUniform,1,override!=null?override:lampOn?mat.onColor:mat.color,0);
-            GLES20.glUniform3fv(glowUniform,1,lampOn?mat.glow:zero,0);
+            float[] color=override!=null?override:lampOn?mat.onColor:mat.color;
+            float[] glow=lampOn?mat.glow:zero;
+            if(welcome>.003f) {
+                for(int i=0;i<4;i++)
+                    welcomeColor[i]=mat.color[i]+(mat.onColor[i]-mat.color[i])*welcome;
+                for(int i=0;i<3;i++) welcomeGlow[i]=mat.glow[i]*welcome;
+                color=welcomeColor;
+                glow=welcomeGlow;
+            }
+            GLES20.glUniform4fv(colorUniform,1,color,0);
+            GLES20.glUniform3fv(glowUniform,1,glow,0);
             GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
             GLES20.glUniform1f(metalUniform,mat.metal); GLES20.glUniform1f(roughUniform,mat.rough);
             GLES20.glUniform1f(texturedUniform,mat.textured?1:0);

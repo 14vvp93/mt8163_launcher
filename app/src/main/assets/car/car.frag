@@ -16,6 +16,8 @@ uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
 uniform float uCabin;
+uniform float uCabinLight;
+uniform float uNeonLevel;
 uniform float uReflection;
 uniform sampler2D uCity;
 
@@ -86,7 +88,7 @@ void main() {
         float key=max(0.0,dot(n,vec3(-0.35,0.80,0.48)));
         float streak=0.82+0.18*smoothstep(-0.35,0.35,sin(vPos.y*49.0+vPos.z*3.0));
         vec3 col=sqrt(max(uColor.rgb,vec3(0.0)))*(0.34+0.40*key);
-        col+=vec3(0.30,0.018,0.025)*(0.35+0.65*abs(n.z))*uBodyPaint;
+        col+=vec3(0.30,0.018,0.025)*(0.35+0.65*abs(n.z))*uBodyPaint*uNeonLevel;
         col+=min(uGlow,vec3(1.0))*0.48;
         float alpha=0.30*fade*streak*mix(1.0,0.72,uWindowGlass);
         // Blending is disabled for this depth-tested pass: store premultiplied RGBA.
@@ -191,12 +193,24 @@ void main() {
         linear = c.rgb * 0.65 + sharpEnv * (0.065 + 0.24 * edge) * highlight + vec3(0.22) * glassGlint;
     }
     // Soft cabin fill reveals the dark trim without changing exterior or lamp materials.
-    if (uCabin > 0.5) linear += c.rgb * (0.22 + 0.18 * max(n.y,0.0));
+    if (uCabin > 0.5) {
+        linear += c.rgb * (0.22 + 0.18 * max(n.y,0.0));
+        if (uCabinLight > 0.001) {
+            // Warm overhead courtesy light, with a restrained red floor bounce.
+            // Only cabin materials receive this light; no tint on exterior paint.
+            float up=max(n.y,0.0);
+            float ceiling=1.0-smoothstep(0.88,1.48,vPos.y);
+            float lamp=(0.34+0.90*up)*(0.55+0.45*ceiling);
+            float footwell=(1.0-smoothstep(0.28,0.76,vPos.y))*(0.45+0.55*up);
+            linear += c.rgb*uCabinLight*(vec3(1.0,0.86,0.70)*lamp
+                         +vec3(0.38,0.045,0.055)*footwell);
+        }
+    }
     // Add light in linear space only to the painted body and window glass.
     // Lamp emission, tyre rubber, number plates and the underlying paint stay unchanged.
     vec3 neon=vec3(0.0), city=vec3(0.0);
     if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
-        neon=neonReflection(vPos,n,reflected,edge,uWindowGlass);
+        neon=neonReflection(vPos,n,reflected,edge,uWindowGlass)*uNeonLevel;
         city=cityReflection(reflected,edge,uWindowGlass);
         linear+=neon+city;
     }

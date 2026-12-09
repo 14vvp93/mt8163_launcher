@@ -37,6 +37,10 @@ public final class CarState {
         return (openPanels & (1 << panel.ordinal())) != 0;
     }
 
+    public synchronized boolean areCabinDoorsOpen() {
+        return (openPanels & ~(1 << Panel.TRUNK.ordinal())) != 0;
+    }
+
     public synchronized void setOpen(Panel panel, boolean open) {
         int bit = 1 << panel.ordinal();
         openPanels = open ? openPanels | bit : openPanels & ~bit;
