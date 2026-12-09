@@ -26,35 +26,44 @@ vec3 studio(vec3 dir, float rough) {
     return mix(linearEnv, vec3(neutral), 0.18) * 1.18;
 }
 
- // Analytic reflection of the red elliptical launcher stage and its horizon strip.
- // All coordinates are world-space metres; the stage stays still when the car turns.
- vec3 neonReflection(vec3 pos, vec3 n, vec3 ray, float edge, float glass) {
-     // Trace the mirror direction to the plane of the neon platform.
-     float down = -ray.y;
-     float t = clamp(max(pos.y,0.0)/max(down,0.04),0.0,8.0);
-     vec2 hit = (pos.xz + ray.xz*t)/vec2(2.57,2.35);
-     float distanceToRing = abs(length(hit)-1.0);
-     float valid = smoothstep(0.035,0.14,down)*(1.0-smoothstep(6.0,8.0,t));
-     float core = (1.0-smoothstep(0.018,0.085,distanceToRing))*valid;
-     float soft = (1.0-smoothstep(0.06,0.28,distanceToRing))*valid;
+// Analytic neon strips in world space: no extra texture or render pass.
+vec3 neonReflection(vec3 pos, vec3 n, vec3 ray, float edge, float glass) {
+    // Ground ellipse follows the original stage at the new zoom.
+    float down=-ray.y;
+    float t=clamp(max(pos.y,0.0)/max(down,0.04),0.0,9.0);
+    vec2 hit=(pos.xz+ray.xz*t)/vec2(2.34,3.15);
+    float ring=abs(length(hit)-1.0);
+    float valid=smoothstep(0.025,0.12,down)*(1.0-smoothstep(7.0,9.0,t));
+    float core=(1.0-smoothstep(0.020,0.105,ring))*valid;
+    float halo=(1.0-smoothstep(0.06,0.34,ring))*valid;
 
-     // Distant red strip: catches the hood, shoulder and roof as the normals turn.
-     float strip = (1.0-smoothstep(0.022,0.105,abs(ray.y-0.19)))
-                   * smoothstep(0.15,0.65,abs(ray.z))
-                   * smoothstep(0.42,1.12,pos.y);
-     float fresnel = mix(0.56,1.0,edge);
-     float reflection = (0.39*core + 0.075*soft + 0.17*strip)*fresnel;
-     // Small diffuse bounce at the bottom; never replace the base paint color.
-     float bounce = (1.0-smoothstep(0.20,0.95,pos.y))
-                  * (0.25+0.75*max(-n.y,0.0))*0.020;
-     return vec3(1.0,0.013,0.022)*(reflection*mix(1.0,0.48,glass)+bounce*(1.0-glass));
- }
+    // Three reflected horizontal light bands: wet horizon, side strip,
+    // and upper dashboard neon. Narrow bright cores over soft shoulders.
+    float a=abs(ray.y+0.10);
+    float b=abs(ray.y-0.19);
+    float c=abs(ray.y-0.48);
+    float horizon=0.36*(1.0-smoothstep(0.025,0.095,a));
+    float side=0.46*(1.0-smoothstep(0.025,0.115,b));
+    float top=0.30*(1.0-smoothstep(0.020,0.095,c));
+    float lateral=0.38+0.62*smoothstep(0.12,0.70,max(abs(ray.x),abs(ray.z)));
+    float upper=smoothstep(0.30,0.90,pos.y);
+    float bands=(horizon+side+top)*lateral*upper;
+    float fresnel=mix(0.68,1.0,edge);
+    float reflection=(0.64*core+0.17*halo+bands)*fresnel;
+    float bounce=(1.0-smoothstep(0.22,0.98,pos.y))*
+                 (0.25+0.75*max(-n.y,0.0))*0.042;
+    // Glass gets clear streaks without replacing the view of the interior.
+    float glassRim=0.075*edge*upper;
+    return vec3(1.0,0.020,0.035)*(reflection*mix(1.0,1.14,glass)
+                     +bounce*(1.0-glass)+glassRim*glass);
+}
 
 void main() {
     if (uGroundShadow > 0.5) {
         vec2 p=abs(vUv*2.0-1.0);
-        float falloff=(1.0-smoothstep(0.62,1.0,p.x))*(1.0-smoothstep(0.55,1.0,p.y));
-        gl_FragColor=vec4(0.0,0.0,0.0,0.76*falloff);
+        float radius=length(p*vec2(0.94,1.0));
+        float falloff=1.0-smoothstep(0.22,0.94,radius);
+        gl_FragColor=vec4(0.0,0.0,0.0,0.48*falloff);
         return;
     }
     if (uHalo > 0.5) {
@@ -151,8 +160,10 @@ void main() {
     if (uCabin > 0.5) linear += c.rgb * (0.22 + 0.18 * max(n.y,0.0));
     // Add light in linear space only to the painted body and window glass.
     // Lamp emission, tyre rubber, number plates and the underlying paint stay unchanged.
+    vec3 neon=vec3(0.0);
     if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
-        linear += neonReflection(vPos,n,reflected,edge,uWindowGlass);
+        neon=neonReflection(vPos,n,reflected,edge,uWindowGlass);
+        linear+=neon;
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
@@ -172,6 +183,11 @@ void main() {
         }
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;
-    if (uWindowGlass > 0.5) alpha = c.a + (1.0 - c.a) * edge * 0.46;
+    if (uWindowGlass > 0.5) {
+        alpha=c.a+(1.0-c.a)*edge*0.46;
+        // Raise opacity only at bright reflected streaks so they remain visible
+        // after glass blending; the rest of the window keeps its transparency.
+        alpha+= (1.0-alpha)*0.36*smoothstep(0.06,0.60,neon.r);
+    }
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }

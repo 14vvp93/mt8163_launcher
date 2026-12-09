@@ -5,7 +5,7 @@ import android.graphics.*;
 import java.util.Random;
 
 /**
- * Rebuild only the pixels obscured by the baked Mazda in dashboard.webp.
+ * Reconstruct a continuous central city stage instead of a car-shaped patch.
  * Keep the original framing, city outside the silhouette and visible neon rim.
  * Clean the baked status icons and redraw the instrument numerals once at startup.
  * Coordinates are in the original 1280 x 414 dashboard image.
@@ -114,49 +114,68 @@ final class DashboardStage {
         Bitmap patch=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(patch);
         Random rng=new Random(8163);
+        // Reset paint opacity before each major layer: window/halo alpha must
+        // never leak into the next bitmap or sky gradient.
+        p.setColor(Color.WHITE);
         // Twilight sky and wet pavement matching the source artwork's horizon.
         p.setShader(new LinearGradient(0,122,0,278,new int[]{
-            0xff10111a,0xff131a2e,0xff53142d,0xffa31c29,0xff190a12},
+            0xff141824,0xff22243b,0xff702239,0xffcf3440,0xff35121c},
             new float[]{0,.23f,.52f,.77f,1},Shader.TileMode.CLAMP));
         c.drawRect(370,115,910,280,p);
         p.setShader(new LinearGradient(0,262,0,414,new int[]{
-            0xff09080d,0xff251018,0xff0d0b10,0xff08080b},
+            0xff20121a,0xff35151f,0xff15121b,0xff0c0c13},
             new float[]{0,.17f,.60f,1},Shader.TileMode.CLAMP));
         c.drawRect(370,262,910,414,p);
         p.setShader(null);
 
-        // Layered skyline, with lights and a few red aircraft beacons.
-        for(int layer=0;layer<2;layer++) {
+        // Continuous skyline, varied roof heights, shaded facades and window
+        // clusters. Avoid a solid near-black silhouette through the glass player.
+        for(int layer=0;layer<3;layer++) {
             int x=370;
             while(x<910) {
-                int width=12+rng.nextInt(26), top=layer==0?176+rng.nextInt(64):145+rng.nextInt(85);
-                p.setColor(layer==0?0xff1c111e:0xff0b0b12);
+                int width=13+rng.nextInt(26);
+                int top=layer==0?190+rng.nextInt(49):layer==1?171+rng.nextInt(57):158+rng.nextInt(77);
+                int left=layer==0?0xff382238:layer==1?0xff242133:0xff191b2a;
+                int right=layer==0?0xff251c2c:layer==1?0xff191827:0xff131523;
+                p.setColor(Color.WHITE);
+                p.setShader(new LinearGradient(x,0,x+width,0,left,right,Shader.TileMode.CLAMP));
                 c.drawRect(x,top,x+width,267,p);
-                if(layer==1 && rng.nextBoolean()) {
-                    c.drawRect(x+width*.31f,top-4,x+width*.68f,top,p);
+                p.setShader(null);
+                p.setColor(layer==2?0xff303044:0xff442b40);
+                c.drawRect(x,top,x+width,top+1.2f,p);
+                if(layer>0&&rng.nextBoolean()) {
+                    p.setColor(left);
+                    c.drawRect(x+width*.28f,top-5,x+width*.72f,top,p);
                     if(rng.nextInt(3)==0) {
-                        p.setColor(0xffdd2930); c.drawCircle(x+width*.5f,top-5,1.1f,p);
+                        p.setColor(0xffe63245);
+                        c.drawRect(x+width*.48f,top-11,x+width*.52f,top-4,p);
+                        c.drawCircle(x+width*.5f,top-11,1.25f,p);
                     }
                 }
-                for(int wy=top+8;wy<256;wy+=6) {
-                    for(int wx=x+4;wx<x+width-3;wx+=5) {
-                        if(rng.nextInt(layer==0?5:4)!=0) continue;
-                        p.setColor(layer==0?0x536c4750:(rng.nextBoolean()?0xb8e6ae7f:0x8b9cbbdb));
-                        c.drawRect(wx,wy,wx+1.7f,wy+2.3f,p);
+                for(int wy=top+6;wy<260;wy+=6) {
+                    for(int wx=x+3;wx<x+width-2;wx+=5) {
+                        if(rng.nextInt(layer==2?4:5)>1) continue;
+                        p.setColor(rng.nextInt(4)==0?0xb5a4c4e0:
+                            layer==2?0xc0ffba82:0x80e29179);
+                        c.drawRect(wx,wy,wx+1.8f,wy+2.2f,p);
                     }
                 }
-                x+=width+2+rng.nextInt(5);
+                x+=width+3+rng.nextInt(5);
             }
         }
-        // Subtle red light at the horizon and stretched reflections on the wet floor.
-        p.setShader(new LinearGradient(0,257,0,281,new int[]{0x00fb171d,0x66ee171d,0x00b40812},
-                null,Shader.TileMode.CLAMP));
-        c.drawRect(370,257,910,281,p);
+        // Red horizon and wet-pavement reflections, no retained car-shaped shadow.
+        p.setColor(Color.WHITE);
+        p.setShader(new LinearGradient(0,254,0,284,new int[]{
+            0x00fb171d,0x9aee2834,0x00b40812},null,Shader.TileMode.CLAMP));
+        c.drawRect(370,254,910,284,p);
         p.setShader(null);
-        for(int i=0;i<125;i++) {
-            float x=375+rng.nextFloat()*530, y=268+rng.nextFloat()*125;
-            float w=.4f+rng.nextFloat()*3, h=2+rng.nextFloat()*18;
-            int color=rng.nextInt(4)==0?0x28ffc8a2:0x22eb1428;
+        p.setColor(0x88ff4957);
+        c.drawRect(370,265,910,266.5f,p);
+        p.setColor(Color.WHITE);
+        for(int i=0;i<230;i++) {
+            float x=375+rng.nextFloat()*530, y=268+rng.nextFloat()*129;
+            float w=.5f+rng.nextFloat()*3, h=3+rng.nextFloat()*22;
+            int color=rng.nextInt(4)==0?0x44ffc6a0:0x40f82c44;
             p.setShader(new LinearGradient(x,y,x,y+h,color,color&0x00ffffff,Shader.TileMode.CLAMP));
             c.drawRect(x,y,x+w,y+h,p);
         }
@@ -171,28 +190,27 @@ final class DashboardStage {
         p.setStrokeWidth(1.4f);p.setColor(0xfffd6570);c.drawOval(ring,p);
         p.setStyle(Paint.Style.FILL);
 
-        // Mask follows the original car's silhouette, antenna and baked floor shadow.
-        // A small soft edge avoids a visible rectangular replacement boundary.
+        // Feather a full continuous centre region, not the old silhouette.
+        // Keep the upper dashboard trim, both gauges and the front neon rim.
         Bitmap mask=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
         Canvas mc=new Canvas(mask);
         Path shape=new Path();
-        shape.moveTo(394,291);shape.lineTo(400,265);shape.quadTo(410,245,444,238);
-        shape.lineTo(510,223);shape.quadTo(536,190,573,176);
-        shape.quadTo(622,160,697,165);shape.lineTo(759,165);
-        shape.lineTo(782,120);shape.lineTo(792,122);shape.lineTo(779,165);
-        shape.quadTo(828,168,844,196);shape.lineTo(862,230);
-        shape.quadTo(879,248,880,284);shape.lineTo(885,333);
-        shape.quadTo(888,369,859,389);shape.lineTo(832,398);
-        shape.lineTo(695,401);shape.lineTo(580,400);shape.lineTo(440,398);
-        shape.quadTo(399,387,396,357);shape.close();
-        p.setColor(Color.WHITE);p.setMaskFilter(new BlurMaskFilter(5,BlurMaskFilter.Blur.NORMAL));
-        mc.drawPath(shape,p);p.setMaskFilter(null);
-        // Ensure the old model is fully absent, including along its outline.
+        shape.moveTo(394,153);
+        shape.lineTo(768,153);
+        shape.lineTo(785,138); shape.lineTo(798,141); shape.lineTo(803,153);
+        shape.lineTo(886,153); shape.quadTo(892,153,892,168);
+        shape.lineTo(892,386); shape.quadTo(892,400,878,402);
+        shape.lineTo(405,402); shape.quadTo(390,400,390,385);
+        shape.lineTo(390,166); shape.quadTo(390,153,394,153); shape.close();
+        p.setColor(Color.WHITE);
+        p.setMaskFilter(new BlurMaskFilter(12,BlurMaskFilter.Blur.NORMAL));
+        mc.drawPath(shape,p); p.setMaskFilter(null);
         mc.drawPath(shape,p);
         p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        c.drawBitmap(mask,0,0,p);p.setXfermode(null);
+        c.drawBitmap(mask,0,0,p); p.setXfermode(null);
+        p.setColor(Color.WHITE);
         out.drawBitmap(patch,0,0,p);
-        mask.recycle();patch.recycle();
+        mask.recycle(); patch.recycle();
         return result;
     }
 }
