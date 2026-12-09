@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
+        TileArt.installDesktop(this);
         FrameLayout screen = findViewById(R.id.screen);
         View design = findViewById(R.id.design);
         car=findViewById(R.id.car_demo);

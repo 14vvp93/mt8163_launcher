@@ -17,6 +17,8 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.ImageView;
+import android.widget.TextView;
+import android.util.TypedValue;
 import android.widget.Toast;
 import java.text.Collator;
 import java.util.ArrayList;
@@ -52,13 +54,13 @@ public final class AppsActivity extends Activity {
         grid.setNumColumns(columns);
         float density=getResources().getDisplayMetrics().density;
         tileHeight=Math.round(112*density);
-        iconSize=Math.round(72*density);
+        iconSize=Math.round(tileHeight*.43f);
         grid.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
             int usable=r-l-grid.getPaddingLeft()-grid.getPaddingRight()-(columns-1)*grid.getHorizontalSpacing();
             if(usable<=0) return;
             int next=Math.max(Math.round(64*density),Math.round(usable/(float)columns*.76f));
             if(next==tileHeight) return;
-            tileHeight=next; iconSize=Math.round(next*.59f);
+            tileHeight=next; iconSize=Math.round(next*.43f);
             adapter.notifyDataSetChanged();
         });
         adapter=new AppAdapter();
@@ -126,7 +128,12 @@ public final class AppsActivity extends Activity {
         @Override public View getView(int position,View convertView,ViewGroup parent) {
             View tile=convertView==null?LayoutInflater.from(AppsActivity.this).inflate(R.layout.item_app,parent,false):convertView;
             Entry app=getItem(position);
+            if(convertView==null) tile.setBackground(TileArt.background(getResources()));
             ImageView icon=tile.findViewById(R.id.app_icon);
+            TextView label=tile.findViewById(R.id.app_label);
+            label.setText(app.label);
+            float density=getResources().getDisplayMetrics().density;
+            label.setTextSize(TypedValue.COMPLEX_UNIT_PX,Math.max(11*density,Math.min(22*density,tileHeight*.145f)));
             ViewGroup.LayoutParams cell=tile.getLayoutParams();
             cell.height=tileHeight;
             tile.setLayoutParams(cell);

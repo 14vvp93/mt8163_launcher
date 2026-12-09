@@ -5,8 +5,8 @@
     <GridView android:id="@+id/apps_grid" android:layout_width="match_parent" android:layout_height="match_parent"
         android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="18dp" android:paddingBottom="18dp"
         android:clipToPadding="false" android:verticalSpacing="10dp" android:horizontalSpacing="10dp"
-        android:stretchMode="columnWidth" android:gravity="center" android:drawSelectorOnTop="true"
-        android:listSelector="@drawable/apps_press" android:scrollbars="none"/>
+        android:stretchMode="columnWidth" android:gravity="center" android:drawSelectorOnTop="false"
+        android:listSelector="@android:color/transparent" android:scrollbars="none"/>
     <TextView android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
         android:gravity="center" android:text="@string/apps_empty" android:textColor="#BFC0C8"
         android:textSize="18sp" android:visibility="gone"/>
