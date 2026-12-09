@@ -5,6 +5,9 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.view.Gravity;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -48,10 +51,32 @@ final class TileArt {
 
     private static synchronized void prepare(Resources res) {
         if(normal!=null) return;
-        Bitmap a=load(res,R.drawable.button_apps),b=load(res,R.drawable.button_phone);
+        Bitmap a=load(res,R.drawable.button_apps);
         normal=clean(a,40,169,30,128);
-        pressed=clean(b,58,184,30,128);
-        a.recycle();b.recycle();
+        // Both states have exactly the same dimensions, silhouette and content.
+        pressed=normal.copy(Bitmap.Config.ARGB_8888,true);
+        Canvas canvas=new Canvas(pressed);
+        canvas.scale(normal.getWidth()/209f,normal.getHeight()/161f);
+        Path rim=new Path();
+        rim.moveTo(35,13);
+        rim.lineTo(183,13);
+        rim.cubicTo(200,13,207,23,205,40);
+        rim.lineTo(195,125);
+        rim.cubicTo(194,140,186,145,170,145);
+        rim.lineTo(23,145);
+        rim.cubicTo(7,145,0,138,2,122);
+        rim.lineTo(13,34);
+        rim.cubicTo(15,20,23,13,35,13);
+        rim.close();
+        Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeJoin(Paint.Join.ROUND);
+        float[] widths={18,13,9,6,3.6f,1.5f};
+        int[] colors={0x12FF0019,0x22FF0019,0x46FF0924,0x88FF1429,0xFFFF273A,0xFFFFE3DF};
+        for(int i=0;i<widths.length;i++) {
+            glow.setStrokeWidth(widths[i]); glow.setColor(colors[i]); canvas.drawPath(rim,glow);
+        }
+        a.recycle();
     }
 
     private static BitmapDrawable drawable(Resources res,Bitmap bitmap) {
@@ -64,6 +89,8 @@ final class TileArt {
     static StateListDrawable background(Resources res) {
         prepare(res);
         StateListDrawable d=new StateListDrawable();
+        d.setEnterFadeDuration(0);
+        d.setExitFadeDuration(100);
         d.addState(new int[]{android.R.attr.state_pressed},drawable(res,pressed));
         d.addState(new int[]{android.R.attr.state_focused},drawable(res,pressed));
         d.addState(new int[]{android.R.attr.state_selected},drawable(res,pressed));

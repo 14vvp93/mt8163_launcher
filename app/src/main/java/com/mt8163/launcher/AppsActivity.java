@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -28,7 +29,7 @@ import java.util.Locale;
 
 public final class AppsActivity extends Activity {
     private final List<Entry> all=new ArrayList<>();
-    private final LruCache<String,Drawable.ConstantState> icons=new LruCache<>(48);
+    private final LruCache<String,Bitmap> icons=new LruCache<>(48);
     private GridView grid;
     private int tileHeight,iconSize;
     private AppAdapter adapter;
@@ -142,14 +143,13 @@ public final class AppsActivity extends Activity {
             icon.setLayoutParams(image);
             tile.setContentDescription(app.label);
             String key=app.component.flattenToString();
-            Drawable.ConstantState cached=icons.get(key);
-            Drawable drawable;
-            if(cached!=null) drawable=cached.newDrawable(getResources());
-            else {
-                drawable=app.info.loadIcon(getPackageManager());
-                if(drawable!=null && drawable.getConstantState()!=null) icons.put(key,drawable.getConstantState());
+            Bitmap cached=icons.get(key);
+            if(cached==null) {
+                Drawable drawable=app.info.loadIcon(getPackageManager());
+                cached=AppIconArt.render(drawable);
+                if(cached!=null) icons.put(key,cached);
             }
-            icon.setImageDrawable(drawable);
+            icon.setImageBitmap(cached);
             return tile;
         }
     }
