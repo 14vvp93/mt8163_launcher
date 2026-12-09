@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 26
-        versionName '0.26.0-v30-car-zoom'
+        versionCode 27
+        versionName '0.27.0-v31-clean-dashboard'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
