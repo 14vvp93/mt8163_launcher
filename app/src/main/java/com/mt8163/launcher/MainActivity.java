@@ -1,10 +1,8 @@
 package com.mt8163.launcher;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
-import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -16,10 +14,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
@@ -109,7 +104,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.bluetooth).setOnClickListener(v -> open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
         findViewById(R.id.navigation).setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))));
         findViewById(R.id.music).setOnClickListener(v -> open(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)));
-        findViewById(R.id.apps).setOnClickListener(v -> showApps());
+        findViewById(R.id.apps).setOnClickListener(v -> open(new Intent(this, AppsActivity.class)));
         findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
         immersive();
     }
@@ -165,18 +160,4 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showApps() {
-        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps = new ArrayList<>(getPackageManager().queryIntentActivities(launcher, 0));
-        apps.removeIf(app -> getPackageName().equals(app.activityInfo.packageName));
-        apps.sort(Comparator.comparing(app -> app.loadLabel(getPackageManager()).toString(), String.CASE_INSENSITIVE_ORDER));
-        CharSequence[] names = new CharSequence[apps.size()];
-        for (int i = 0; i < apps.size(); i++) names[i] = apps.get(i).loadLabel(getPackageManager());
-        new AlertDialog.Builder(this).setTitle(R.string.apps).setItems(names, (dialog, which) -> {
-            ResolveInfo app = apps.get(which);
-            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            intent.setClassName(app.activityInfo.packageName, app.activityInfo.name);
-            open(intent);
-        }).setNegativeButton(android.R.string.cancel, null).show();
-    }
 }

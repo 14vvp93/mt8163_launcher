@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/apps_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/apps_background"
+    android:focusableInTouchMode="true" android:paddingLeft="18dp" android:paddingRight="18dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="66dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/apps_header"
+        android:paddingLeft="10dp" android:paddingRight="10dp">
+        <Button android:id="@+id/apps_back" android:layout_width="128dp" android:layout_height="48dp"
+            android:text="‹  На головну" android:textAllCaps="false" android:textColor="#FFFFFF"
+            android:background="@drawable/apps_tile" android:contentDescription="@string/apps_back" />
+        <TextView android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center_vertical" android:layout_marginLeft="20dp" android:text="@string/apps_title"
+            android:textColor="#FFFFFF" android:textSize="24sp" android:fontFamily="sans-serif-medium" />
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <EditText android:id="@+id/apps_search" android:layout_width="210dp" android:layout_height="48dp"
+            android:singleLine="true" android:inputType="text" android:imeOptions="actionDone"
+            android:hint="@string/apps_search" android:textSize="16sp" android:textColor="#FFFFFF"
+            android:textColorHint="#A5A5AF" android:paddingLeft="12dp" android:paddingRight="12dp"
+            android:background="@drawable/apps_tile"/>
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="2dp" android:background="#ED2536"/>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <GridView android:id="@+id/apps_grid" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:paddingTop="14dp" android:paddingBottom="14dp" android:clipToPadding="false"
+            android:verticalSpacing="12dp" android:horizontalSpacing="12dp" android:stretchMode="columnWidth"
+            android:gravity="center" android:listSelector="@android:color/transparent" android:scrollbarStyle="outsideOverlay"/>
+        <TextView android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:text="@string/apps_empty" android:textColor="#BFC0C8" android:textSize="18sp"
+            android:visibility="gone"/>
+    </FrameLayout>
+    <TextView android:id="@+id/apps_count" android:layout_width="match_parent" android:layout_height="34dp"
+        android:gravity="center_vertical" android:paddingLeft="10dp" android:textColor="#BFC0C8"
+        android:textSize="13sp" android:background="@drawable/apps_header"/>
+</LinearLayout>

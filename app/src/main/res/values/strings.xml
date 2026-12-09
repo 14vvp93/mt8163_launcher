@@ -9,4 +9,10 @@
     <string name="settings">Налаштування</string>
     <string name="demo">DEMO</string>
     <string name="app_unavailable">Застосунок недоступний</string>
+    <string name="apps_title">Програми</string>
+    <string name="apps_search">Пошук програм</string>
+    <string name="apps_back">На головну</string>
+    <string name="apps_empty">Програм не знайдено</string>
+    <string name="apps_info">Інформація про програму</string>
+    <string name="apps_count">Програм: %1$d</string>
 </resources>
