@@ -28,15 +28,32 @@ public final class MainActivity extends Activity {
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
     private CarPreviewView car;
-    private TextView clock, date, speed, rpm;
+    private TextView clock, date, speed, rpm, odometer;
+    private long lastDemoTick;
+    private double demoSeconds, demoKm;
+    private int previousTenths=-1;
+    private double demoSpeed;
     private long displayedMinute = -1;
     private int previousSpeed = -1, previousRpm = -1;
 
     private final Runnable demoTick = new Runnable() {
         @Override public void run() {
-            int kmh=CarPreviewView.sharedState().getSpeedKph();
+            // Instrument-only demo; never updates CarState wheel speed.
+            long tick=SystemClock.elapsedRealtime();
+            double dt=lastDemoTick==0?0:Math.max(0,tick-lastDemoTick)/1000.0;
+            lastDemoTick=tick;
+            demoSeconds+=dt;
+            double nextSpeed=60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0));
+            demoKm+=(demoSpeed+nextSpeed)*0.5*dt/3600.0;
+            demoSpeed=nextSpeed;
+            int kmh=(int)Math.round(demoSpeed);
             int rev=750+Math.round(kmh*22.5f);
             updateGauges(kmh, rev);
+            int tenths=(int)(demoKm*10);
+            if(tenths!=previousTenths) {
+                odometer.setText(String.format(Locale.US,"ODO  %06d.%d km",tenths/10,tenths%10));
+                previousTenths=tenths;
+            }
             long now = System.currentTimeMillis();
             long minute = now / 60000;
             if (minute != displayedMinute) {
@@ -45,7 +62,7 @@ public final class MainActivity extends Activity {
                 date.setText(dateFormat.format(current));
                 displayedMinute = minute;
             }
-            handler.postDelayed(this, 100);
+            handler.postDelayed(this, 50);
         }
     };
 
@@ -85,6 +102,7 @@ public final class MainActivity extends Activity {
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
         rpm = findViewById(R.id.rpm);
+        odometer = findViewById(R.id.odometer);
         car.setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.demo_badge).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.phone).setOnClickListener(v -> open(new Intent(Intent.ACTION_DIAL)));
@@ -127,12 +145,14 @@ public final class MainActivity extends Activity {
         car.onResume(); car.requestRender();
         immersive();
         displayedMinute = -1;
+        lastDemoTick=0;
         handler.removeCallbacks(demoTick);
         demoTick.run();
     }
 
     @Override protected void onPause() {
         handler.removeCallbacks(demoTick);
+        lastDemoTick=0;
         car.onPause();
         super.onPause();
     }

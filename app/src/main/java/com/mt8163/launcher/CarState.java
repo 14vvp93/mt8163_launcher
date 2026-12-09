@@ -11,16 +11,16 @@ public final class CarState {
     private boolean hazards, turnLeft, turnRight;
     private long blinkStartedAt;
     private float yaw=-35f;
-    private int speedKph=0;
+    private int wheelSpeedKph=0;
     private boolean reverse;
-    public synchronized int getSpeedKph() { return speedKph; }
+    public synchronized int getWheelSpeedKph() { return wheelSpeedKph; }
     private double wheelPhase;
     private long wheelStamp=-1;
     private void advanceWheels(long now) {
-        if(wheelStamp>=0) wheelPhase=(wheelPhase+(reverse?1:-1)*speedKph/3.6/.325*Math.max(0,now-wheelStamp)/1000.0*180.0/Math.PI)%360.0;
+        if(wheelStamp>=0) wheelPhase=(wheelPhase+(reverse?1:-1)*wheelSpeedKph/3.6/.325*Math.max(0,now-wheelStamp)/1000.0*180.0/Math.PI)%360.0;
         wheelStamp=now;
     }
-    public synchronized void setSpeedKph(int value,long now) { advanceWheels(now); speedKph=Math.max(0,Math.min(220,value)); }
+    public synchronized void setWheelSpeedKph(int value,long now) { advanceWheels(now); wheelSpeedKph=Math.max(0,Math.min(220,value)); }
     public synchronized float getWheelAngle(long now) { advanceWheels(now); return (float)wheelPhase; }
     public synchronized boolean isReverseOn() { return reverse; }
     public synchronized void setReverse(boolean on,long now) { advanceWheels(now); reverse=on; }

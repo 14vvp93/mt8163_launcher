@@ -77,7 +77,7 @@ public final class CarPreviewView extends GLSurfaceView {
         getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
     }
 
-    public void setSpeedKph(int value) { SHARED_STATE.setSpeedKph(value,SystemClock.elapsedRealtime()); requestRender(); }
+    public void setWheelSpeedKph(int value) { SHARED_STATE.setWheelSpeedKph(value,SystemClock.elapsedRealtime()); requestRender(); }
 
     public void setPanel(CarState.Panel panel, boolean open) {
         SHARED_STATE.setOpen(panel, open);
@@ -534,7 +534,7 @@ public final class CarPreviewView extends GLSurfaceView {
         @Override public void onDrawFrame(GL10 gl) {
             long now=SystemClock.elapsedRealtime();
             yaw=state.getYaw();
-            int speed=state.getSpeedKph();
+            int speed=state.getWheelSpeedKph();
             wheelAngle=state.getWheelAngle(now);
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;

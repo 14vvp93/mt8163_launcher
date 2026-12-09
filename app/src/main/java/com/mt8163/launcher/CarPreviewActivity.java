@@ -37,13 +37,13 @@ public final class CarPreviewActivity extends Activity {
         SeekBar speedBar=findViewById(R.id.demo_speed);
         speedBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar bar,int progress,boolean fromUser) {
-                ((TextView)findViewById(R.id.demo_speed_label)).setText("Швидкість: "+progress+" км/год");
-                if(fromUser) car.setSpeedKph(progress);
+                ((TextView)findViewById(R.id.demo_speed_label)).setText("Обертання коліс: "+progress+" км/год");
+                if(fromUser) car.setWheelSpeedKph(progress);
             }
             public void onStartTrackingTouch(SeekBar bar) {}
             public void onStopTrackingTouch(SeekBar bar) {}
         });
-        findViewById(R.id.demo_speed_zero).setOnClickListener(v -> { car.setSpeedKph(0); speedBar.setProgress(0); });
+        findViewById(R.id.demo_speed_zero).setOnClickListener(v -> { car.setWheelSpeedKph(0); speedBar.setProgress(0); });
         lamp(R.id.front_fog, "front_fog");
         lamp(R.id.rear_fog, "rear_fog");
         lamp(R.id.turn_left, "turn_left");
@@ -140,8 +140,8 @@ public final class CarPreviewActivity extends Activity {
             checked(R.id.parking,s.areParkingLightsOn());
             checked(R.id.high_beam,s.isHighBeamOn());
             checked(R.id.reverse_light,s.isReverseOn());
-            ((SeekBar)findViewById(R.id.demo_speed)).setProgress(s.getSpeedKph());
-            ((TextView)findViewById(R.id.demo_speed_label)).setText("Швидкість: "+s.getSpeedKph()+" км/год");
+            ((SeekBar)findViewById(R.id.demo_speed)).setProgress(s.getWheelSpeedKph());
+            ((TextView)findViewById(R.id.demo_speed_label)).setText("Обертання коліс: "+s.getWheelSpeedKph()+" км/год");
             checked(R.id.front_fog,s.isFrontFogOn());
             checked(R.id.rear_fog,s.isRearFogOn());
             checked(R.id.turn_left,s.isTurnLeftOn());

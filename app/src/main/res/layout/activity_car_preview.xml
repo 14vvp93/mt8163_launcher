@@ -32,9 +32,9 @@
             <SeekBar android:id="@+id/paint_saturation" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Насиченість кузова" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Яскравість" android:textColor="#DDDDDD" />
             <SeekBar android:id="@+id/paint_value" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Яскравість кузова" />
-            <Button android:id="@+id/paint_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Базовий #404452" />
-            <TextView android:id="@+id/demo_speed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Швидкість: 0 км/год" android:textColor="#FFFFFF" />
-            <SeekBar android:id="@+id/demo_speed" android:layout_width="match_parent" android:layout_height="40dp" android:max="220" android:contentDescription="Швидкість автомобіля" />
+            <Button android:id="@+id/paint_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Базовий #525666" />
+            <TextView android:id="@+id/demo_speed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Обертання коліс: 0 км/год" android:textColor="#FFFFFF" />
+            <SeekBar android:id="@+id/demo_speed" android:layout_width="match_parent" android:layout_height="40dp" android:max="220" android:contentDescription="Незалежна швидкість обертання коліс" />
             <Button android:id="@+id/demo_speed_zero" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Зупинити колеса" />
             <Switch android:id="@+id/reverse_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Задній хід" android:textColor="#FFFFFF" android:saveEnabled="false" />
             <Switch android:id="@+id/front_left" android:layout_width="match_parent"
