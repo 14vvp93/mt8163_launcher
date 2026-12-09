@@ -186,7 +186,7 @@ public final class CarPreviewView extends GLSurfaceView {
             boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
             if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
-            color=windowGlass?new float[]{.028f,.040f,.032f,.44f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+            color=windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
             metal=tyre||windowGlass?0f:(float)p.optDouble("metallicFactor",0);
             rough=windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
             blend="BLEND".equals(j.optString("alphaMode"));
@@ -658,7 +658,9 @@ public final class CarPreviewView extends GLSurfaceView {
             Matrix.setLookAtM(camera,0,0,target+.705f,7,0,target,0,0,1,0);
             Matrix.multiplyMM(vp,0,projection,0,camera,0);
             System.arraycopy(vp,0,mirrorVp,0,16);
-            Matrix.scaleM(mirrorVp,0,1f,-.24f,1f);
+            // True mirror about the ground plane. The fragment shader fades the
+            // reflection before the edge of the narrow desktop platform.
+            Matrix.scaleM(mirrorVp,0,1f,-1f,1f);
         }
         private float smooth(float a,float b,float value) {
             float t=Math.max(0f,Math.min(1f,(value-a)/(b-a)));
@@ -759,7 +761,7 @@ public final class CarPreviewView extends GLSurfaceView {
             } else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(end));
             previousContinuous=continuous;
         }
-        // Compressed, depth-tested mirror of the existing exterior. No FBO,
+        // Ground-plane, depth-tested mirror of the existing exterior. No FBO,
         // extra geometry, blur texture or readback. Premultiplied output is
         // written once per visible reflected surface, then normal depth resets.
         private void drawWetReflection(long now) {
@@ -767,8 +769,8 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glUniform1f(reflectionUniform,1f);
             for(Mesh mesh:opaque)
                 if(mesh.material.cabin==0f) draw(mesh,now);
-            for(Mesh mesh:transparent)
-                if(mesh.material.windowGlass) draw(mesh,now);
+            // Windows are above the short ground-reflection fade distance.
+            // Do not submit their geometry again.
             reflecting=false;
             GLES20.glUniform1f(reflectionUniform,0f);
             GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);

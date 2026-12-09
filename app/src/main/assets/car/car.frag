@@ -21,77 +21,74 @@ uniform float uNeonLevel;
 uniform float uReflection;
 uniform sampler2D uCity;
 
-vec3 studio(vec3 dir, float rough) {
-    vec2 uv = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5,
-                   acos(clamp(dir.y, -1.0, 1.0)) * 0.31830989);
-    vec3 srgb = texture2D(uStudio, uv, rough * 2.6).rgb;
-    vec3 linearEnv = srgb * srgb;
-    float neutral = dot(linearEnv, vec3(0.2126, 0.7152, 0.0722));
-    return mix(linearEnv, vec3(neutral), 0.18) * 1.18;
+vec2 studioUv(vec3 dir) {
+    return vec2(atan(dir.z,dir.x)*0.15915494+0.5,
+                acos(clamp(dir.y,-1.0,1.0))*0.31830989);
 }
 
-// Analytic neon strips in world space: no extra texture or render pass.
-vec3 neonReflection(vec3 pos, vec3 n, vec3 ray, float edge, float glass) {
-    // Ground ellipse follows the original stage at the new zoom.
+vec3 studio(vec2 uv,float rough) {
+    vec3 rgb=texture2D(uStudio,uv,rough*2.6).rgb;
+    vec3 linear=rgb*rgb;
+    return mix(linear,vec3(dot(linear,vec3(0.2126,0.7152,0.0722))),0.18)*1.18;
+}
+
+// The actual stage ring lies on the ground, not on the roof or the windows.
+// Use a reflected ray/plane intersection, plus one subdued distant horizon.
+vec3 neonReflection(vec3 pos,vec3 n,vec3 ray,float edge,float glass) {
     float down=-ray.y;
-    float t=clamp(max(pos.y,0.0)/max(down,0.04),0.0,9.0);
-    vec2 hit=(pos.xz+ray.xz*t)/vec2(2.34,3.15);
-    float ring=abs(length(hit)-1.0);
-    float valid=smoothstep(0.025,0.12,down)*(1.0-smoothstep(7.0,9.0,t));
-    float core=(1.0-smoothstep(0.020,0.105,ring))*valid;
-    float halo=(1.0-smoothstep(0.06,0.34,ring))*valid;
-
-    // Three reflected horizontal light bands: wet horizon, side strip,
-    // and upper dashboard neon. Narrow bright cores over soft shoulders.
-    float a=abs(ray.y+0.10);
-    float b=abs(ray.y-0.19);
-    float c=abs(ray.y-0.48);
-    float horizon=0.36*(1.0-smoothstep(0.025,0.095,a));
-    float side=0.46*(1.0-smoothstep(0.025,0.115,b));
-    float top=0.30*(1.0-smoothstep(0.020,0.095,c));
-    float lateral=0.38+0.62*smoothstep(0.12,0.70,max(abs(ray.x),abs(ray.z)));
-    float upper=smoothstep(0.30,0.90,pos.y);
-    float bands=(horizon+side+top)*lateral*upper;
-    float fresnel=mix(0.68,1.0,edge);
-    float reflection=(0.64*core+0.17*halo+bands)*fresnel;
-    float bounce=(1.0-smoothstep(0.22,0.98,pos.y))*
-                 (0.25+0.75*max(-n.y,0.0))*0.042;
-    // Glass gets clear streaks without replacing the view of the interior.
-    float glassRim=0.075*edge*upper;
-    return vec3(1.0,0.020,0.035)*(reflection*mix(1.0,1.14,glass)
-                     +bounce*(1.0-glass)+glassRim*glass);
+    float ringLight=0.0;
+    if(down>0.035) {
+        float t=max(pos.y,0.0)/down;
+        if(t<8.0) {
+            vec2 hit=(pos.xz+ray.xz*t)/vec2(2.34,3.15);
+            float ring=abs(length(hit)-1.0);
+            ringLight=(0.43*(1.0-smoothstep(0.018,0.09,ring))+
+                       0.10*(1.0-smoothstep(0.06,0.26,ring)))*
+                       smoothstep(0.035,0.12,down)*(1.0-smoothstep(6.0,8.0,t));
+        }
+    }
+    float horizon=0.12*(1.0-smoothstep(0.022,0.09,abs(ray.y+0.025)));
+    horizon*=smoothstep(0.15,0.55,-ray.z);
+    float bounce=(1.0-smoothstep(0.18,0.85,pos.y))*0.024*max(-n.y,0.0);
+    float strength=(ringLight+horizon+bounce*(1.0-glass))*mix(0.40,0.86,edge);
+    return vec3(1.0,0.035,0.048)*strength*mix(0.78,0.56,glass);
 }
 
-// Approximate distant city reflection using the same skyline as the desktop.
-// One small mipmapped lookup, only on paint and glass.
+// The picture is a rear-facing panorama, NOT a 360-degree environment.
+// Project the reflected direction onto that rear plane; no repeated towers
+// or wrap seam on the front-facing surfaces. The studio map fills other rays.
 vec3 cityReflection(vec3 ray,float edge,float glass) {
-    float u=atan(ray.z,ray.x)*0.15915494+0.5;
-    float y=ray.y;
-    float band=smoothstep(-0.13,-0.02,y)*(1.0-smoothstep(0.25,0.52,y));
-    float t=clamp(0.96-(y+0.05)*2.15,0.03,0.97);
-    vec3 light=texture2D(uCity,vec2(u,t),mix(1.4,0.5,glass)).rgb;
-    light*=light;
-    float bright=smoothstep(0.025,0.42,max(light.r,max(light.g,light.b)));
-    float seam=smoothstep(0.0,0.045,u)*(1.0-smoothstep(0.955,1.0,u));
-    return light*bright*band*seam*mix(0.20,0.38,glass)*mix(0.65,1.25,edge);
+    float back=-ray.z;
+    if(back<0.08 || ray.y< -0.10 || ray.y>0.45) return vec3(0.0);
+    float u=0.5+0.42*ray.x/max(back,0.15);
+    float t=0.96-(ray.y+0.03)*2.35;
+    if(u<=0.0||u>=1.0||t<=0.0||t>=1.0) return vec3(0.0);
+    float fade=smoothstep(0.08,0.32,back)*
+        smoothstep(0.0,0.09,u)*(1.0-smoothstep(0.91,1.0,u))*
+        smoothstep(0.0,0.08,t)*(1.0-smoothstep(0.88,1.0,t));
+    vec3 rgb=texture2D(uCity,vec2(u,t),mix(1.65,0.70,glass)).rgb;
+    vec3 light=rgb*rgb;
+    float lum=dot(light,vec3(0.2126,0.7152,0.0722));
+    light=mix(light,vec3(lum),mix(0.24,0.55,glass));
+    float bright=smoothstep(0.025,0.32,max(light.r,max(light.g,light.b)));
+    return light*bright*fade*mix(0.21,0.30,glass)*mix(0.38,1.0,edge);
 }
 
 void main() {
     if (uReflection > 0.5) {
-        // Fade with height and footprint, keeping the mirror inside the wet stage.
-        float height=max(0.0,vPos.y);
-        float radius=length(vPos.xz/vec2(2.38,3.25));
-        float fade=(1.0-smoothstep(0.12,1.50,height))*
-                   (1.0-smoothstep(0.77,1.02,radius));
+        // Real inverted geometry, visible only near ground contact. No fake
+        // full-height compressed duplicate, and no striped colour overlay.
+        float h=max(0.0,vPos.y);
+        float r2=dot(vPos.xz/vec2(2.38,3.25),vPos.xz/vec2(2.38,3.25));
+        float fade=(1.0-smoothstep(0.045,0.48,h))*
+                   (1.0-smoothstep(0.64,1.0,r2));
         if(fade<0.008) discard;
         vec3 n=normalize(vNormal);
         float key=max(0.0,dot(n,vec3(-0.35,0.80,0.48)));
-        float streak=0.82+0.18*smoothstep(-0.35,0.35,sin(vPos.y*49.0+vPos.z*3.0));
-        vec3 col=sqrt(max(uColor.rgb,vec3(0.0)))*(0.34+0.40*key);
-        col+=vec3(0.30,0.018,0.025)*(0.35+0.65*abs(n.z))*uBodyPaint*uNeonLevel;
-        col+=min(uGlow,vec3(1.0))*0.48;
-        float alpha=0.30*fade*streak*mix(1.0,0.72,uWindowGlass);
-        // Blending is disabled for this depth-tested pass: store premultiplied RGBA.
+        vec3 col=sqrt(max(uColor.rgb,vec3(0.0)))*(0.45+0.32*key);
+        col+=vec3(0.11,0.014,0.018)*uBodyPaint*uNeonLevel*abs(n.z);
+        col+=min(uGlow,vec3(1.0))*0.40;
+        float alpha=0.27*fade;
         gl_FragColor=vec4(clamp(col,0.0,1.0)*alpha,alpha);
         return;
     }
@@ -133,64 +130,68 @@ void main() {
             float side = abs(vLocal.z);
             float seats = smoothstep(0.095,0.16,side)*(1.0-smoothstep(0.58,0.64,side))
                 * smoothstep(0.34,0.44,vLocal.y)*(1.0-smoothstep(1.22,1.30,vLocal.y))
-                * smoothstep(-1.40,-1.32,vLocal.x)*(1.0-smoothstep(0.38,0.45,vLocal.x));
+                * smoothstep(-1.40,-1.32,vLocal.x)*(1.0-smoothstep(0.02,0.14,vLocal.x));
             fabric = seats;
             float offset = abs(side-0.353);
             insert = 1.0-smoothstep(0.125,0.155,offset);
             seam = (1.0-smoothstep(0.0025,0.006,abs(offset-0.146)))*seats;
             c.rgb *= mix(1.0,1.0+0.54*insert,seats);
         }
-        vec3 cell=abs(fract(vLocal*42.0)-0.5);
-        float weave=(cell.x+cell.y+cell.z-0.75)*0.12;
-        c.rgb *= 1.0+fabric*weave;
+        // No micro-pattern on the steering assembly / original dashboard.
+        if(fabric>0.01) {
+            vec3 cell=abs(fract(vLocal*32.0)-0.5);
+            float weave=(cell.x+cell.y+cell.z-0.75)*0.075;
+            c.rgb *= 1.0+fabric*weave;
+        }
         c.rgb += vec3(0.017,0.018,0.020)*seam;
     }
-    vec3 n = normalize(vNormal);
-    if (!gl_FrontFacing) n = -n;
-    // Orthographic camera: one view direction, matching the lowered camera.
-    vec3 v = normalize(vec3(0.0, 0.705, 7.0));
-    float nv = max(dot(n, v), 0.0);
-    float edge = pow(1.0 - nv, 5.0);
-    vec3 reflected = reflect(-v, n);
-    vec3 f0 = mix(vec3(0.04), c.rgb, uMetal);
-    // Rough surfaces must not turn white at grazing angles.
-    vec3 f90 = vec3(mix(1.0, 0.18, uRough * uRough));
-    // Metallic body: preserve the tinted paint under edge reflections.
-    f90 = mix(f90, max(f0, vec3(0.22, 0.24, 0.27)), uBodyPaint);
-    vec3 fresnel = f0 + (f90 - f0) * edge;
-    vec3 env = studio(reflected, uRough);
-    vec3 key = normalize(vec3(-0.5, 0.9, 0.7));
-    vec3 fill = normalize(vec3(0.7, 0.4, -0.8));
-    float diffuse = 0.12 + 1.10 * max(dot(n, key), 0.0)
-                         + 0.18 * max(dot(n, fill), 0.0);
-    vec3 base = c.rgb * diffuse * (1.0 - uMetal * 0.60);
-    float specWeight = mix(0.62, 0.16, uRough * uRough);
-    vec3 spec = env * fresnel * specWeight * mix(1.0, 0.60, uBodyPaint);
-    // The only textured material in V8 is the plate. Keep printed black glyphs black.
-    if (uTextured > 0.5) spec *= c.rgb;
-    float coat = uCoat.x * (0.02 + 0.24 * edge);
-    vec3 coatReflection = studio(reflected, uCoat.y) * coat;
-    vec3 linear = (base + spec) * (1.0 - coat) + coatReflection;
-    // Keep broad environment energy low; only bright studio features produce glossy highlights.
-    // Separate the paint's diffuse colour from its polished reflection, rather than whitening the entire body.
-    if (uBodyPaint > 0.5) {
-        vec3 sharpEnv = studio(reflected, uRough * 0.45) / 1.18;
-        float brightness = max(sharpEnv.r, max(sharpEnv.g, sharpEnv.b));
-        float brightMask = smoothstep(0.20, 0.72, brightness);
-        vec3 paintF = f0 + (vec3(0.26) - f0) * edge;
-        vec3 paintSpec = sharpEnv * paintF * (0.12 + 0.85 * brightMask);
-        float panel = pow(max(dot(n, normalize(key + v)), 0.0), 64.0);
-        float rim = pow(max(dot(n, normalize(fill + v)), 0.0), 88.0);
-        vec3 gloss = vec3(0.95, 0.96, 1.0) * (0.18 * panel + 0.10 * rim);
-        vec3 paintBase = c.rgb * (0.075 + 1.03 * max(dot(n,key),0.0) + 0.15 * max(dot(n,fill),0.0)) * (1.0 - uMetal * 0.48);
-        float clear = uCoat.x * (0.04 + 0.25 * edge);
-        linear = paintBase + paintSpec + gloss + sharpEnv * clear * brightMask;
-    } else if (uWindowGlass > 0.5) {
-        vec3 sharpEnv = studio(reflected, 0.05) / 1.18;
-        float brightness = max(sharpEnv.r,max(sharpEnv.g,sharpEnv.b));
-        float highlight = smoothstep(0.30, 0.82, brightness);
-        float glassGlint = pow(max(dot(n,normalize(key+v)),0.0),72.0);
-        linear = c.rgb * 0.65 + sharpEnv * (0.065 + 0.24 * edge) * highlight + vec3(0.22) * glassGlint;
+    vec3 n=normalize(vNormal);
+    vec3 v=normalize(vec3(0.0,0.705,7.0));
+    // Orient double-sided material normals toward the actual view.
+    if(dot(n,v)<0.0) n=-n;
+    float nv=clamp(dot(n,v),0.0,1.0);
+    float e=1.0-nv;
+    float e2=e*e;
+    float edge=e2*e2*e;
+    vec3 reflected=reflect(-v,n);
+    vec3 key=normalize(vec3(-0.5,0.9,0.7));
+    vec3 fill=normalize(vec3(0.7,0.4,-0.8));
+    float nk=max(dot(n,key),0.0),nf=max(dot(n,fill),0.0);
+    vec3 f0=mix(vec3(0.04),c.rgb,uMetal);
+    vec3 linear;
+    // Calculate environment coordinates once, and only for reflective materials.
+    // Cabin plastic/fabric and matte rubber need no environment sampling.
+    if(uBodyPaint>0.5) {
+        vec3 env=studio(studioUv(reflected),uRough*0.55)/1.18;
+        float bright=smoothstep(0.20,0.78,max(env.r,max(env.g,env.b)));
+        vec3 paintF=f0+(vec3(0.26)-f0)*edge;
+        vec3 base=c.rgb*(0.075+1.03*nk+0.15*nf)*(1.0-uMetal*0.48);
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),64.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),88.0);
+        linear=base+env*paintF*(0.12+0.78*bright)
+            +vec3(0.95,0.96,1.0)*(0.18*panel+0.10*rim)
+            +env*uCoat.x*(0.04+0.25*edge)*bright;
+    } else if(uWindowGlass>0.5) {
+        vec3 env=studio(studioUv(reflected),0.09)/1.18;
+        float lum=dot(env,vec3(0.2126,0.7152,0.0722));
+        env=mix(env,vec3(lum),0.48);
+        float fresnel=0.04+0.96*edge;
+        float glint=pow(max(dot(n,normalize(key+v)),0.0),72.0);
+        linear=c.rgb*0.55+env*(0.055+0.22*fresnel)+vec3(0.16)*glint;
+    } else {
+        float diffuse=0.12+1.10*nk+0.18*nf;
+        linear=c.rgb*diffuse*(1.0-uMetal*0.60);
+        if(uRough<0.72||uMetal>0.12||uCoat.x>0.001) {
+            vec2 uv=studioUv(reflected);
+            vec3 env=studio(uv,uRough);
+            vec3 f90=vec3(mix(1.0,0.18,uRough*uRough));
+            vec3 fresnel=f0+(f90-f0)*edge;
+            vec3 spec=env*fresnel*mix(0.62,0.16,uRough*uRough);
+            if(uTextured>0.5) spec*=c.rgb;
+            float coat=uCoat.x*(0.02+0.24*edge);
+            linear=(linear+spec)*(1.0-coat);
+            if(coat>0.001) linear+=studio(uv,uCoat.y)*coat;
+        }
     }
     // Soft cabin fill reveals the dark trim without changing exterior or lamp materials.
     if (uCabin > 0.5) {
@@ -202,8 +203,11 @@ void main() {
             float ceiling=1.0-smoothstep(0.88,1.48,vPos.y);
             float lamp=(0.34+0.90*up)*(0.55+0.45*ceiling);
             float footwell=(1.0-smoothstep(0.28,0.76,vPos.y))*(0.45+0.55*up);
-            linear += c.rgb*uCabinLight*(vec3(1.0,0.86,0.70)*lamp
-                         +vec3(0.38,0.045,0.055)*footwell);
+            float steering=1.0;
+            if(uCabin<1.5) steering=1.0-0.48*smoothstep(0.03,0.32,vLocal.x)
+                                                    *smoothstep(0.48,0.78,vLocal.y);
+            linear+=c.rgb*uCabinLight*steering*(vec3(1.0,0.91,0.80)*lamp*0.78
+                         +vec3(0.20,0.035,0.040)*footwell);
         }
     }
     // Add light in linear space only to the painted body and window glass.
@@ -233,11 +237,11 @@ void main() {
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;
     if (uWindowGlass > 0.5) {
-        alpha=c.a+(1.0-c.a)*edge*0.46;
-        // Raise opacity only at bright reflected streaks so they remain visible
-        // after glass blending; the rest of the window keeps its transparency.
-        alpha+= (1.0-alpha)*0.36*smoothstep(0.06,0.60,neon.r);
-        alpha+=(1.0-alpha)*0.20*smoothstep(0.015,0.18,max(city.r,max(city.g,city.b)));
+        // Fresnel increases opacity only at grazing angles. A modest
+        // reflected highlight is allowed without making the glass a red film.
+        alpha=c.a+(1.0-c.a)*edge*0.34;
+        alpha+=(1.0-alpha)*0.10*smoothstep(0.02,0.25,max(city.r,max(city.g,city.b)));
+        alpha+=(1.0-alpha)*0.08*smoothstep(0.04,0.32,neon.r);
     }
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }

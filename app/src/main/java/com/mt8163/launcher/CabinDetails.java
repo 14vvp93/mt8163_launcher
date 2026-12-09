@@ -83,61 +83,14 @@ final class CabinDetails {
         }
     }
 
-    // Measured cabin-facing dashboard profile from the original interior mesh.
-    private static float dashX(float y) {
-        if(y<.65f) return .672f-(y-.55f)*.79f;
-        if(y<.75f) return .593f-(y-.65f)*.71f;
-        if(y<.85f) return .522f+(y-.75f)*.32f;
-        return .554f+(y-.85f)*.46f;
-    }
-    private static float[] dashPoint(float y,float z,float depth) { return p(dashX(y)-depth,y,z); }
-    private static void panel(Batch m,float y0,float y1,float z0,float z1,float depth) {
-        int rows=4;
-        for(int j=0;j<rows;j++) {
-            float a=y0+(y1-y0)*j/rows,b=y0+(y1-y0)*(j+1)/rows;
-            m.quad(dashPoint(a,z0,depth),dashPoint(a,z1,depth),dashPoint(b,z1,depth),dashPoint(b,z0,depth));
-        }
-    }
-    private static void dial(Batch m,float y,float z,float outer,float inner,float depth) {
-        for(int k=0;k<24;k++) {
-            double a=2*Math.PI*k/24,b=2*Math.PI*(k+1)/24;
-            m.quad(dashPoint(y+outer*(float)Math.sin(a),z+outer*(float)Math.cos(a),depth),
-                    dashPoint(y+outer*(float)Math.sin(b),z+outer*(float)Math.cos(b),depth),
-                    dashPoint(y+inner*(float)Math.sin(b),z+inner*(float)Math.cos(b),depth),
-                    dashPoint(y+inner*(float)Math.sin(a),z+inner*(float)Math.cos(a),depth));
-        }
-    }
-
+    // Keep the original dashboard and steering assembly: no overlapping overlays.
     static Batch[] create() {
         Batch trim=new Batch("CABIN_plastic",.036f,.038f,.043f,0,.77f);
         Batch dark=new Batch("CABIN_recess",.012f,.014f,.017f,0,.86f);
         Batch satin=new Batch("CABIN_satin",.28f,.30f,.32f,.55f,.38f);
-        Batch amber=new Batch("CABIN_amber",.65f,.16f,.035f,0,.65f);
         Batch red=new Batch("CABIN_buckle",.44f,.018f,.022f,0,.55f);
 
-        // Centre stack: twin air vents, radio display, buttons and three climate dials.
-        panel(trim,.615f,.855f,-.148f,.148f,.015f);
-        for(int s:new int[]{-1,1}) {
-            float z=s*.075f;
-            panel(dark,.797f,.841f,z-.059f,z+.059f,.020f);
-            for(int k=0;k<4;k++) {
-                float y=.802f+k*.010f;
-                panel(trim,y,y+.0035f,z-.055f,z+.055f,.024f);
-            }
-            panel(satin,.810f,.825f,z-.008f,z+.008f,.027f);
-        }
-        panel(dark,.739f,.785f,-.118f,.118f,.021f);
-        panel(amber,.757f,.764f,-.066f,.066f,.026f);
-        for(int k=0;k<7;k++) {
-            float z=-.098f+k*.032f;
-            panel(satin,.744f,.750f,z-.010f,z+.010f,.026f);
-        }
-        for(int s=-1;s<=1;s++) {
-            float z=s*.080f;
-            dial(dark,.675f,z,.032f,0,.023f);
-            dial(satin,.675f,z,.031f,.026f,.027f);
-            panel(amber,.684f,.694f,z-.0025f,z+.0025f,.030f);
-        }
+        // Original dashboard, vents, instruments and steering wheel stay untouched.
         // Centre tunnel, shift boot/lever, handbrake and cup holders.
         box(trim,.045f,.352f,0,.78f,.15f,.165f,.035f);
         box(dark,.215f,.435f,0,.15f,.035f,.125f,.014f);
@@ -154,6 +107,6 @@ final class CabinDetails {
                 box(red,x,.510f,s*.105f,.034f,.015f,.024f,.003f);
             }
         }
-        return new Batch[]{trim,dark,satin,amber,red};
+        return new Batch[]{trim,dark,satin,red};
     }
 }
