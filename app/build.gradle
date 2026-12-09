@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 17
-        versionName '0.17.0-v21-apps'
+        versionCode 18
+        versionName '0.18.0-v22-icon-grid'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
