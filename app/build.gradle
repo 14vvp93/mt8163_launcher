@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 25
-        versionName '0.25.0-v29-lower-camera'
+        versionCode 26
+        versionName '0.26.0-v30-car-zoom'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
