@@ -142,7 +142,7 @@ final class TileArt {
         return d;
     }
 
-    // Retain the original colored symbols and italic lettering as transparent artwork.
+    // Retain the original shapes and italic lettering in a unified silver-grey palette.
     private static synchronized Bitmap glyph(Resources res,int index) {
         if(foreground[index]!=null) return foreground[index];
         Bitmap src=load(res,ART[index]);
@@ -169,7 +169,11 @@ final class TileArt {
                 int rr=unblend(Color.red(pixel),Color.red(base),alpha);
                 int gg=unblend(Color.green(pixel),Color.green(base),alpha);
                 int bb=unblend(Color.blue(pixel),Color.blue(base),alpha);
-                out[y*w+x]=Color.argb(alpha,rr,gg,bb);
+                // Use the dominant recovered channel rather than luminance so
+                // originally blue/red/green symbols do not become dull grey.
+                int peak=Math.max(rr,Math.max(gg,bb));
+                int silver=155+Math.round(100f*peak/255f);
+                out[y*w+x]=Color.argb(alpha,silver,silver,silver);
             }
         }
         src.recycle();
