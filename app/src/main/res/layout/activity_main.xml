@@ -19,8 +19,8 @@
         <TextView android:id="@+id/speed" android:layout_width="154dp" android:layout_height="53dp" android:layout_marginLeft="142dp" android:layout_marginTop="200dp" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:textStyle="bold|italic" android:textSize="49dp" android:textColor="@android:color/white" android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
         <TextView android:id="@+id/rpm" android:layout_width="164dp" android:layout_height="53dp" android:layout_marginLeft="977dp" android:layout_marginTop="200dp" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:textStyle="bold|italic" android:textSize="47dp" android:textColor="@android:color/white" android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
         <include android:id="@+id/media_panel" layout="@layout/widget_media"
-            android:layout_width="536dp" android:layout_height="230dp"
-            android:layout_marginLeft="372dp" android:layout_marginTop="160dp"
+            android:layout_width="500dp" android:layout_height="224dp"
+            android:layout_marginLeft="390dp" android:layout_marginTop="157dp"
             android:visibility="gone" />
         <TextView android:id="@+id/centre_switch" android:layout_width="120dp" android:layout_height="35dp"
             android:layout_marginLeft="770dp" android:layout_marginTop="108dp"

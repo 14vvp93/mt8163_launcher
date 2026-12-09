@@ -1,51 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="536dp" android:layout_height="230dp"
+    android:layout_width="500dp" android:layout_height="224dp"
     android:background="@drawable/media_panel">
-    <FrameLayout android:layout_width="144dp" android:layout_height="144dp"
-        android:layout_marginLeft="29dp" android:layout_marginTop="23dp"
-        android:background="@drawable/media_cover" android:padding="5dp">
+    <FrameLayout android:id="@+id/media_cover_frame" android:layout_width="124dp" android:layout_height="124dp"
+        android:layout_marginLeft="44dp" android:layout_marginTop="42dp"
+        android:background="@drawable/media_cover" android:padding="3dp">
         <ImageView android:id="@+id/media_art" android:layout_width="match_parent"
             android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Обкладинка" />
         <TextView android:id="@+id/media_placeholder" android:layout_width="match_parent"
             android:layout_height="match_parent" android:gravity="center" android:text="♫"
-            android:textColor="#C8CDD6" android:textSize="72dp" android:shadowColor="#D0C90920"
-            android:shadowRadius="8" android:shadowDx="0" android:shadowDy="2"/>
+            android:textColor="#E4E7EC" android:textSize="60dp" android:shadowColor="#B8C90920"
+            android:shadowRadius="6" android:shadowDx="0" android:shadowDy="2"/>
     </FrameLayout>
-    <TextView android:id="@+id/media_title" android:layout_width="320dp" android:layout_height="56dp"
-        android:layout_marginLeft="190dp" android:layout_marginTop="21dp"
+    <TextView android:id="@+id/media_title" android:layout_width="254dp" android:layout_height="48dp"
+        android:layout_marginLeft="185dp" android:layout_marginTop="29dp"
         android:gravity="center_vertical" android:maxLines="2" android:ellipsize="end"
-        android:fontFamily="sans-serif-condensed" android:textStyle="bold|italic"
-        android:includeFontPadding="false" android:textColor="#F5F6F8" android:textSize="25dp"
-        android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" />
-    <TextView android:id="@+id/media_artist" android:layout_width="320dp" android:layout_height="26dp"
-        android:layout_marginLeft="190dp" android:layout_marginTop="79dp"
+        android:fontFamily="sans-serif-medium" android:includeFontPadding="false"
+        android:textColor="#FFFFFF" android:textSize="23dp"
+        android:shadowColor="#E6000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="3" />
+    <TextView android:id="@+id/media_artist" android:layout_width="254dp" android:layout_height="25dp"
+        android:layout_marginLeft="185dp" android:layout_marginTop="77dp"
         android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end"
-        android:fontFamily="sans-serif-condensed" android:textColor="#C3C6CE" android:textSize="18dp" />
-    <LinearLayout android:layout_width="320dp" android:layout_height="48dp" android:layout_marginLeft="190dp"
-        android:layout_marginTop="116dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/media_previous" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:src="@drawable/media_prev" android:scaleType="centerInside" android:padding="10dp"
-            android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Попередній трек" />
-        <ImageView android:id="@+id/media_play" android:layout_width="0dp" android:layout_weight="1.12" android:layout_height="match_parent"
-            android:layout_marginLeft="5dp" android:layout_marginRight="5dp"
-            android:src="@drawable/media_play" android:scaleType="centerInside" android:padding="9dp"
-            android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Відтворити" />
-        <ImageView android:id="@+id/media_next" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:src="@drawable/media_next" android:scaleType="centerInside" android:padding="10dp"
-            android:background="@drawable/media_button" android:clickable="true" android:focusable="true" android:contentDescription="Наступний трек" />
-    </LinearLayout>
-    <SeekBar android:id="@+id/media_seek" android:layout_width="488dp" android:layout_height="26dp"
-        android:layout_marginLeft="24dp" android:layout_marginTop="164dp"
-        android:progressTint="#FF293B" android:thumbTint="#FF7078"
-        android:progressBackgroundTint="#4A4C55" android:contentDescription="Позиція відтворення" />
-    <TextView android:id="@+id/media_time" android:layout_width="232dp" android:layout_height="26dp"
-        android:layout_marginLeft="36dp" android:layout_marginTop="190dp" android:gravity="center_vertical"
+        android:textColor="#D5D7DE" android:textSize="17dp"
+        android:shadowColor="#E6000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"/>
+    <SeekBar android:id="@+id/media_seek" android:layout_width="268dp" android:layout_height="26dp"
+        android:layout_marginLeft="178dp" android:layout_marginTop="104dp"
+        android:paddingLeft="8dp" android:paddingRight="8dp"
+        android:progressDrawable="@drawable/media_glass_seek" android:thumb="@drawable/media_glass_thumb"
+        android:minHeight="4dp" android:maxHeight="4dp" android:splitTrack="false"
+        android:contentDescription="Позиція відтворення" />
+    <TextView android:id="@+id/media_time" android:layout_width="254dp" android:layout_height="20dp"
+        android:layout_marginLeft="185dp" android:layout_marginTop="129dp" android:gravity="center_vertical"
         android:fontFamily="sans-serif-condensed" android:fontFeatureSettings="tnum"
-        android:textColor="#E1E3E8" android:textSize="17dp" />
-    <TextView android:id="@+id/media_open" android:layout_width="222dp" android:layout_height="30dp"
-        android:layout_marginLeft="278dp" android:layout_marginTop="187dp" android:gravity="center"
-        android:fontFamily="sans-serif-condensed" android:textStyle="italic"
-        android:background="@drawable/media_button" android:textColor="#FFFFFF" android:textSize="17dp"
-        android:clickable="true" android:focusable="true" />
+        android:textColor="#E1E3E8" android:textSize="14dp"
+        android:shadowColor="#E6000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"/>
+    <LinearLayout android:layout_width="254dp" android:layout_height="56dp"
+        android:layout_marginLeft="185dp" android:layout_marginTop="149dp"
+        android:gravity="center" android:orientation="horizontal">
+        <ImageView android:id="@+id/media_previous" android:layout_width="62dp" android:layout_height="52dp"
+            android:src="@drawable/media_prev" android:scaleType="centerInside" android:padding="10dp"
+            android:background="@drawable/media_glass_touch" android:clickable="true" android:focusable="true"
+            android:contentDescription="Попередній трек" />
+        <ImageView android:id="@+id/media_play" android:layout_width="56dp" android:layout_height="56dp"
+            android:layout_marginLeft="12dp" android:layout_marginRight="12dp"
+            android:src="@drawable/media_play" android:scaleType="centerInside" android:padding="13dp"
+            android:background="@drawable/media_round_play" android:clickable="true" android:focusable="true"
+            android:contentDescription="Відтворити" />
+        <ImageView android:id="@+id/media_next" android:layout_width="62dp" android:layout_height="52dp"
+            android:src="@drawable/media_next" android:scaleType="centerInside" android:padding="10dp"
+            android:background="@drawable/media_glass_touch" android:clickable="true" android:focusable="true"
+            android:contentDescription="Наступний трек" />
+    </LinearLayout>
+    <TextView android:id="@+id/media_open" android:layout_width="136dp" android:layout_height="32dp"
+        android:layout_marginLeft="36dp" android:layout_marginTop="169dp" android:gravity="center"
+        android:fontFamily="sans-serif-condensed" android:textColor="#F1F2F5" android:textSize="15dp"
+        android:background="@drawable/media_glass_touch" android:clickable="true" android:focusable="true"
+        android:shadowColor="#E6000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2"/>
 </FrameLayout>

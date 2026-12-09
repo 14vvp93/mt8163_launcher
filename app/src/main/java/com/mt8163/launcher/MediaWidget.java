@@ -65,6 +65,8 @@ final class MediaWidget {
         play.setOnClickListener(v -> command(1));
         next.setOnClickListener(v -> command(2));
         open.setOnClickListener(v -> openPlayer());
+        root.findViewById(R.id.media_cover_frame).setOnClickListener(v -> openPlayer());
+        root.findViewById(R.id.media_cover_frame).setContentDescription("Відкрити музичний застосунок");
         seek.setMax(1000);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar,int value,boolean fromUser) {
