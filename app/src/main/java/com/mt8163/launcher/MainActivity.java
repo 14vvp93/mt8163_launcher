@@ -33,6 +33,8 @@ public final class MainActivity extends Activity {
     private static final int GPS_PERMISSION=61;
     private GpsSpeed gps;
     private TextView speedUnit;
+    private ValueAnimator speedModeAnimation;
+    private float speedTargetAngle=-120f;
     private boolean gpsMode,speedGesture,speedGestureCancelled;
     private float speedDownX,speedDownY;
     private long speedDownTime;
@@ -154,22 +156,65 @@ public final class MainActivity extends Activity {
         previousSpeed=Integer.MIN_VALUE;
     }
 
-    private void toggleSpeedMode() {
+    private void toggleSpeedMode(int direction) {
+        float startAngle=speedNeedle.getRotation();
+        cancelSpeedModeAnimation();
         gpsMode=!gpsMode;
         getPreferences(MODE_PRIVATE).edit().putBoolean("gps_speed",gpsMode).apply();
         updateSpeedModeLabel();
         if(!gpsMode) {
             gps.stop();
             updateSpeed((int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0))));
+            animateSpeedMode(startAngle,direction);
             return;
         }
         updateSpeed(-1);
+        animateSpeedMode(startAngle,direction);
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GPS_PERMISSION);
         } else {
             if(resumed) gps.start();
             if(!gps.providerEnabled()) Toast.makeText(this,"Увімкніть GPS у налаштуваннях",Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // Animate only an explicit mode switch. The digital reading always
+    // updates immediately, never displays interpolated GPS values.
+    private void animateSpeedMode(float startAngle,int direction) {
+        float offset=-direction*10f*getResources().getDisplayMetrics().density;
+        speedUnit.setAlpha(0f);
+        speedUnit.setTranslationX(offset);
+        speedNeedle.setRotation(startAngle);
+        speedModeAnimation=ValueAnimator.ofFloat(0f,1f);
+        speedModeAnimation.setDuration(220);
+        speedModeAnimation.setInterpolator(new LinearInterpolator());
+        speedModeAnimation.addUpdateListener(animation -> {
+            float t=ease((float)animation.getAnimatedValue());
+            speedUnit.setAlpha(t);
+            speedUnit.setTranslationX(offset*(1f-t));
+            speedNeedle.setRotation(startAngle+(speedTargetAngle-startAngle)*t);
+        });
+        speedModeAnimation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                speedModeAnimation=null;
+                resetSpeedModePose();
+            }
+        });
+        speedModeAnimation.start();
+    }
+
+    private void resetSpeedModePose() {
+        speedUnit.setAlpha(1f);
+        speedUnit.setTranslationX(0f);
+        speedNeedle.setRotation(speedTargetAngle);
+    }
+
+    private void cancelSpeedModeAnimation() {
+        if(speedModeAnimation==null) return;
+        speedModeAnimation.removeAllListeners();
+        speedModeAnimation.cancel();
+        speedModeAnimation=null;
+        resetSpeedModePose();
     }
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results) {
@@ -215,7 +260,7 @@ public final class MainActivity extends Activity {
                 boolean enough=Math.abs(dx)>=60f*unit||
                         (Math.abs(dx)>=28f*unit&&Math.abs(dx)/duration>.45f*unit);
                 speedGesture=false;
-                if(!speedGestureCancelled&&enough&&Math.abs(dx)>Math.abs(dy)*1.2f) toggleSpeedMode();
+                if(!speedGestureCancelled&&enough&&Math.abs(dx)>Math.abs(dy)*1.2f) toggleSpeedMode(dx<0?-1:1);
             } else if(action==MotionEvent.ACTION_CANCEL) speedGesture=false;
             return true;
         }
@@ -436,7 +481,8 @@ public final class MainActivity extends Activity {
         speed.setText(kmh<0?"—":Integer.toString(kmh));
         // Keep the actual digital reading; only limit the needle to its dial.
         int needleKmh=Math.max(0,Math.min(220,kmh));
-        speedNeedle.setRotation(needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f);
+        speedTargetAngle=needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f;
+        if(speedModeAnimation==null) speedNeedle.setRotation(speedTargetAngle);
     }
 
     private void updateGauges(int kmh, int rev) {
@@ -478,6 +524,7 @@ public final class MainActivity extends Activity {
         resumed=false;
         gps.stop();
         speedGesture=false;
+        cancelSpeedModeAnimation();
         cancelCentreTransition();
         centreGesture=false; centreSwiping=false; centreBlocked=false;
         media.stop();
