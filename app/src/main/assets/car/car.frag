@@ -234,21 +234,20 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        // Keep the tinted metallic base separate from the narrow dielectric coat.
-        // Suppress the studio map's grey floor and wide white wash on bodywork.
-        // One environment sample, as before; coat roughness now affects its LOD.
+        // Dark metallic paint: the broad grey studio background must not
+        // behave like a second, white layer over the base color.
+        // Retain only the bright parts as coat highlights and tint the
+        // metallic reflection by the selected paint, including custom colors.
         float glossRough=mix(uRough*0.55,uCoat.y,0.35);
         vec3 env=studio(studioUv(reflected),glossRough)/1.18;
-        float bright=smoothstep(0.28,0.76,max(env.r,max(env.g,env.b)));
-        vec3 reflection=max(env-vec3(0.075),vec3(0.0));
-        vec3 paintF=f0+(vec3(0.18)-f0)*edge;
-        vec3 base=c.rgb*(0.065+1.03*nk+0.15*nf)*(1.0-uMetal*0.48);
+        float light=smoothstep(0.62,0.86,max(env.r,max(env.g,env.b)));
+        vec3 base=c.rgb*(0.08+0.83*nk+0.16*nf)*(1.0-0.40*uMetal);
+        vec3 metallic=c.rgb*env*(0.10+0.62*light)*(0.55+0.45*edge);
         float panel=pow(max(dot(n,normalize(key+v)),0.0),112.0);
         float rim=pow(max(dot(n,normalize(fill+v)),0.0),144.0);
-        float coat=uCoat.x*(0.04+0.96*edge);
-        linear=base*(1.0-coat)+reflection*paintF*(0.08+0.62*bright)
-            +vec3(0.95,0.96,1.0)*(0.095*panel+0.060*rim)
-            +reflection*coat*0.36*bright;
+        float coatF=0.04+0.26*edge;
+        float coat=uCoat.x*coatF*light*0.60;
+        linear=base+metallic+vec3(0.95,0.96,1.0)*(0.035*panel+0.020*rim+coat);
     } else if(uWindowGlass>0.5) {
         vec3 env=studio(studioUv(reflected),0.09)/1.18;
         float lum=dot(env,vec3(0.2126,0.7152,0.0722));
@@ -294,11 +293,24 @@ void main() {
     if (uBodyPaint > 0.5 || uWindowGlass > 0.5) {
         neon=neonReflection(vPos,n,reflected,edge,uWindowGlass)*uNeonLevel;
         city=cityReflection(reflected,edge,uWindowGlass);
-        linear+=neon+city;
-        if(uIndicatorCount>0) linear+=indicatorSpill(vPos,n,reflected,uWindowGlass);
+        // Keep the stage visible in the paint without a broad luminous veil.
+        // Glass keeps the original reflection strengths.
+        linear+=uBodyPaint>0.5?neon*0.62+city*0.25:neon+city;
+        if(uIndicatorCount>0) {
+            vec3 spill=indicatorSpill(vPos,n,reflected,uWindowGlass);
+            linear+=spill*(uBodyPaint>0.5?0.70:1.0);
+        }
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
-    vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
+    vec3 mapped=max(vec3(0.0),linear/(vec3(1.0)+linear*0.24));
+    vec3 displayColor;
+    if(uBodyPaint>0.5) {
+        // Match PaintSettings' sRGB decoding; do not lift the dark channels
+        // with the approximate gamma curve used by the other materials.
+        vec3 low=mapped*12.92;
+        vec3 high=1.055*pow(mapped,vec3(0.4166667))-vec3(0.055);
+        displayColor=mix(low,high,step(vec3(0.0031308),mapped));
+    } else displayColor=pow(mapped,vec3(0.4545));
     float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
     if (peak > 0.001) {
         vec3 hue=uGlow/peak;

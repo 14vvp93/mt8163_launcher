@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 60
-        versionName '0.60.0-v64-cabin-refinement'
+        versionCode 61
+        versionName '0.61.0-v65-metallic-paint'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }
