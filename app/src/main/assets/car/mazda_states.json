@@ -156,8 +156,8 @@
       1
     ],
     "metallicFactor": 0.56,
-    "roughnessFactor": 0.18,
-    "clearcoatFactor": 0.12,
-    "clearcoatRoughnessFactor": 0.06
+    "roughnessFactor": 0.16,
+    "clearcoatFactor": 0.08,
+    "clearcoatRoughnessFactor": 0.04
   }
 }

@@ -228,15 +228,21 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        vec3 env=studio(studioUv(reflected),uRough*0.55)/1.18;
-        float bright=smoothstep(0.20,0.78,max(env.r,max(env.g,env.b)));
-        vec3 paintF=f0+(vec3(0.26)-f0)*edge;
-        vec3 base=c.rgb*(0.075+1.03*nk+0.15*nf)*(1.0-uMetal*0.48);
-        float panel=pow(max(dot(n,normalize(key+v)),0.0),64.0);
-        float rim=pow(max(dot(n,normalize(fill+v)),0.0),88.0);
-        linear=base+env*paintF*(0.12+0.78*bright)
-            +vec3(0.95,0.96,1.0)*(0.18*panel+0.10*rim)
-            +env*uCoat.x*(0.04+0.25*edge)*bright;
+        // Keep the tinted metallic base separate from the narrow dielectric coat.
+        // Suppress the studio map's grey floor and wide white wash on bodywork.
+        // One environment sample, as before; coat roughness now affects its LOD.
+        float glossRough=mix(uRough*0.55,uCoat.y,0.35);
+        vec3 env=studio(studioUv(reflected),glossRough)/1.18;
+        float bright=smoothstep(0.28,0.76,max(env.r,max(env.g,env.b)));
+        vec3 reflection=max(env-vec3(0.075),vec3(0.0));
+        vec3 paintF=f0+(vec3(0.18)-f0)*edge;
+        vec3 base=c.rgb*(0.065+1.03*nk+0.15*nf)*(1.0-uMetal*0.48);
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),112.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),144.0);
+        float coat=uCoat.x*(0.04+0.96*edge);
+        linear=base*(1.0-coat)+reflection*paintF*(0.08+0.62*bright)
+            +vec3(0.95,0.96,1.0)*(0.095*panel+0.060*rim)
+            +reflection*coat*0.36*bright;
     } else if(uWindowGlass>0.5) {
         vec3 env=studio(studioUv(reflected),0.09)/1.18;
         float lum=dot(env,vec3(0.2126,0.7152,0.0722));
