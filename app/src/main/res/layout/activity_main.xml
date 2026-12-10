@@ -5,22 +5,22 @@
     <FrameLayout android:id="@+id/design" android:layout_width="1280dp" android:layout_height="720dp">
         <ImageView android:id="@+id/dashboard" android:layout_width="1280dp" android:layout_height="414dp" android:layout_marginLeft="0dp" android:layout_marginTop="0dp" android:src="@drawable/dashboard" android:scaleType="fitXY" android:contentDescription="@null" />
         <ImageView android:id="@+id/telemetry" android:layout_width="1280dp" android:layout_height="85dp" android:layout_marginLeft="0dp" android:layout_marginTop="414dp" android:scaleType="fitXY" android:contentDescription="@null" />
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_coolant" android:layout_width="142dp" android:layout_height="30dp"
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_coolant" android:layout_width="146dp" android:layout_height="52dp"
             android:layout_marginLeft="178dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
             android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_voltage" android:layout_width="139dp" android:layout_height="30dp"
+            android:textColor="#FFF1F1F1" android:textSize="38dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="30dp" android:autoSizeMaxTextSize="38dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— °C"/>
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_voltage" android:layout_width="146dp" android:layout_height="52dp"
             android:layout_marginLeft="484dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
             android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— V"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_range" android:layout_width="139dp" android:layout_height="30dp"
+            android:textColor="#FFF1F1F1" android:textSize="38dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="30dp" android:autoSizeMaxTextSize="38dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— V"/>
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_range" android:layout_width="146dp" android:layout_height="52dp"
             android:layout_marginLeft="793dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
             android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— км"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_outside" android:layout_width="115dp" android:layout_height="30dp"
+            android:textColor="#FFF1F1F1" android:textSize="38dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="30dp" android:autoSizeMaxTextSize="38dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— км"/>
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_outside" android:layout_width="124dp" android:layout_height="52dp"
             android:layout_marginLeft="1099dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
             android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
+            android:textColor="#FFF1F1F1" android:textSize="38dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="30dp" android:autoSizeMaxTextSize="38dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— °C"/>
         <ImageView android:id="@+id/phone" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="8dp" android:layout_marginTop="499dp" android:src="@drawable/button_phone" android:scaleType="fitXY" android:contentDescription="@string/phone" android:clickable="true" android:focusable="true" />
         <ImageView android:id="@+id/bluetooth" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="220dp" android:layout_marginTop="499dp" android:src="@drawable/button_bluetooth" android:scaleType="fitXY" android:contentDescription="@string/bluetooth" android:clickable="true" android:focusable="true" />
         <ImageView android:id="@+id/navigation" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="432dp" android:layout_marginTop="499dp" android:src="@drawable/button_navigation" android:scaleType="fitXY" android:contentDescription="@string/navigation" android:clickable="true" android:focusable="true" />

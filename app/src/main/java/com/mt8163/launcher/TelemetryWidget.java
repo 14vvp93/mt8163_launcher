@@ -4,8 +4,6 @@ import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.Locale;
@@ -25,7 +23,7 @@ final class TelemetryWidget {
         clear();
     }
 
-    // Original 1280 x 85 artwork: replace only the text areas.
+    // Original 1280 x 85 artwork: erase the baked values and captions.
     // Preserve the symbols, metallic borders and red lighting.
     private static Bitmap cleanPanel(Activity activity) {
         BitmapFactory.Options options=new BitmapFactory.Options();
@@ -38,16 +36,6 @@ final class TelemetryWidget {
             erase(result,480,12,581,62);
             erase(result,789,12,894,62);
             erase(result,1095,12,1204,62);
-            // Same condensed italic typeface as TileArt's desktop buttons.
-            Canvas canvas=new Canvas(result);
-            Paint label=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-            label.setTypeface(LauncherTypography.ITALIC);
-            label.setTextSize(22f);
-            label.setColor(0xfff1f1f1);
-            canvas.drawText("Температура",178f,59f,label);
-            canvas.drawText("Напруга",484f,59f,label);
-            canvas.drawText("Запас ходу",793f,59f,label);
-            canvas.drawText("На вулиці",1099f,59f,label);
         }
         return result;
     }
