@@ -11,9 +11,8 @@ import android.graphics.Shader;
 import android.media.audiofx.Visualizer;
 import android.util.AttributeSet;
 import android.view.View;
-import java.util.Arrays;
 
-/** Optional, real output-mix FFT. No audio files, network or fake animation. */
+/** Real output-mix FFT, automatically active while music plays in the visible widget. */
 public final class MediaSpectrumView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] bars=new float[24], peaks=new float[24];
@@ -23,18 +22,18 @@ public final class MediaSpectrumView extends View {
     private float reference=.10f;
     private LinearGradient gradient;
     private Visualizer visualizer;
-    private boolean requested,playing,unavailable;
+    private boolean playing,unavailable,permissionRequested,audioPermission;
     private int accent=0xfff52c45;
 
     public MediaSpectrumView(Context context,AttributeSet attrs) {
         super(context,attrs);
-        setContentDescription("Візуалізатор музики. Натисніть для ввімкнення або вимкнення.");
-        setOnClickListener(v -> {
-            requested=!requested; unavailable=false;
-            if(requested&&!permitted()&&getContext() instanceof Activity)
-                ((Activity)getContext()).requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},480);
-            sync();
-        });
+        setContentDescription("Спектроаналізатор музики");
+    }
+    void requestAudioPermission() {
+        if(!permitted()&&!permissionRequested&&getContext() instanceof Activity) {
+            permissionRequested=true;
+            ((Activity)getContext()).requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},480);
+        }
     }
     private boolean permitted() {
         return getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
@@ -90,12 +89,15 @@ public final class MediaSpectrumView extends View {
         invalidate();
     }
     void setPlayback(boolean active) {
-        if(playing==active&&(!requested||!active)) return;
-        if(playing!=active) { playing=active; if(!active) unavailable=false; }
+        boolean granted=permitted();
+        if(playing==active&&audioPermission==granted) return;
+        playing=active;
+        audioPermission=granted;
+        unavailable=false;
         sync();
     }
     private void sync() {
-        if(!requested||!playing||!permitted()) {
+        if(!playing||!audioPermission) {
             release();
             invalidate();
             return;
@@ -110,7 +112,7 @@ public final class MediaSpectrumView extends View {
             if(visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
                 @Override public void onWaveFormDataCapture(Visualizer source,byte[] data,int rate) {}
                 @Override public void onFftDataCapture(Visualizer source,byte[] data,int rate) {
-                    if(source!=visualizer||!playing||!requested||data==null) return;
+                    if(source!=visualizer||!playing||data==null) return;
                     analyze(data,rate);
                 }
             },Math.min(20000,Visualizer.getMaxCaptureRate()),false,true)!=Visualizer.SUCCESS)
@@ -129,8 +131,7 @@ public final class MediaSpectrumView extends View {
             try { old.setEnabled(false); } catch(RuntimeException ignored) {}
             try { old.release(); } catch(RuntimeException ignored) {}
         }
-        Arrays.fill(bars,0f); Arrays.fill(peaks,0f);
-        reference=.10f; fftSize=fftRate=0;
+        // Keep the last FFT bars, peaks and normalization for pause/resume.
     }
     @Override protected void onDetachedFromWindow() {
         playing=false; release(); super.onDetachedFromWindow();
@@ -138,14 +139,13 @@ public final class MediaSpectrumView extends View {
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         float w=getWidth(),h=getHeight();
-        if(visualizer==null) {
+        if(!permitted()||unavailable) {
             paint.setShader(null);
             paint.setColor(0xffaeb0ba);
             paint.setTextSize(12*getResources().getDisplayMetrics().density);
             paint.setTypeface(LauncherTypography.ITALIC);
             paint.setTextAlign(Paint.Align.CENTER);
-            String label=!requested?"Увімкнути візуалізатор":!permitted()?"Потрібен дозвіл на аудіо":
-                    unavailable?"Аудіоефект недоступний":"Очікування відтворення";
+            String label=!permitted()?"Потрібен дозвіл на аудіо":"Аудіоефект недоступний";
             c.drawText(label,w*.5f,h*.5f-(paint.ascent()+paint.descent())*.5f,paint);
             return;
         }

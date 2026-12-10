@@ -25,8 +25,7 @@
         android:textColor="#C9CCD5" android:textSize="18dp"/>
     <com.mt8163.launcher.MediaSpectrumView android:id="@+id/media_spectrum"
         android:layout_width="268dp" android:layout_height="36dp"
-        android:layout_marginLeft="198dp" android:layout_marginTop="80dp"
-        android:clickable="true" android:focusable="true"/>
+        android:layout_marginLeft="198dp" android:layout_marginTop="80dp"/>
     <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_time" android:layout_width="58dp" android:layout_height="26dp"
         android:layout_marginLeft="198dp" android:layout_marginTop="116dp" android:gravity="left|center_vertical" android:fontFeatureSettings="tnum"
         android:includeFontPadding="false" android:maxLines="1"

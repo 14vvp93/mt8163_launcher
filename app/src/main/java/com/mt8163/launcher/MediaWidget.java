@@ -101,6 +101,7 @@ final class MediaWidget {
     void start() {
         if(started) return;
         started=true;
+        spectrum.requestAudioPermission();
         if(manager!=null) {
             try { manager.addOnActiveSessionsChangedListener(sessions,listener,handler); registered=true; }
             catch(SecurityException ignored) { registered=false; }
