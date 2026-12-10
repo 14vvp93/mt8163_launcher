@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.Locale;
@@ -23,18 +26,29 @@ final class TelemetryWidget {
         clear();
     }
 
-    // Original 1280 x 85 artwork: only remove the four baked value lines.
-    // Interpolate the adjacent dark surface on each scanline. The labels,
-    // symbols, metallic borders and red lighting remain untouched.
+    // Original 1280 x 85 artwork: replace only the text areas.
+    // Preserve the symbols, metallic borders and red lighting.
     private static Bitmap cleanPanel(Activity activity) {
-        Bitmap source=BitmapFactory.decodeResource(activity.getResources(),R.drawable.telemetry);
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        Bitmap source=BitmapFactory.decodeResource(activity.getResources(),R.drawable.telemetry,options);
         Bitmap result=source.copy(Bitmap.Config.ARGB_8888,true);
         source.recycle();
         if(result.getWidth()==1280&&result.getHeight()==85) {
-            erase(result,174,12,242,39);
-            erase(result,480,12,565,39);
-            erase(result,789,12,869,39);
-            erase(result,1095,12,1162,39);
+            erase(result,174,12,293,62);
+            erase(result,480,12,581,62);
+            erase(result,789,12,894,62);
+            erase(result,1095,12,1204,62);
+            // Same condensed italic typeface as TileArt's desktop buttons.
+            Canvas canvas=new Canvas(result);
+            Paint label=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+            label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.ITALIC));
+            label.setTextSize(22f);
+            label.setColor(0xfff1f1f1);
+            canvas.drawText("Температура",178f,59f,label);
+            canvas.drawText("Напруга",484f,59f,label);
+            canvas.drawText("Запас ходу",793f,59f,label);
+            canvas.drawText("На вулиці",1099f,59f,label);
         }
         return result;
     }

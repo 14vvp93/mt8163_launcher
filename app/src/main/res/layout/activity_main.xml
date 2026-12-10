@@ -7,20 +7,20 @@
         <ImageView android:id="@+id/telemetry" android:layout_width="1280dp" android:layout_height="85dp" android:layout_marginLeft="0dp" android:layout_marginTop="414dp" android:scaleType="fitXY" android:contentDescription="@null" />
         <TextView android:id="@+id/telemetry_coolant" android:layout_width="142dp" android:layout_height="30dp"
             android:layout_marginLeft="178dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
-            android:includeFontPadding="false" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF5F6F8" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
+            android:includeFontPadding="false" android:fontFamily="sans-serif-condensed" android:textStyle="italic" android:fontFeatureSettings="tnum"
+            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
         <TextView android:id="@+id/telemetry_voltage" android:layout_width="139dp" android:layout_height="30dp"
             android:layout_marginLeft="484dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
-            android:includeFontPadding="false" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF5F6F8" android:textSize="26dp" android:maxLines="1" android:text="— V"/>
+            android:includeFontPadding="false" android:fontFamily="sans-serif-condensed" android:textStyle="italic" android:fontFeatureSettings="tnum"
+            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— V"/>
         <TextView android:id="@+id/telemetry_range" android:layout_width="139dp" android:layout_height="30dp"
             android:layout_marginLeft="793dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
-            android:includeFontPadding="false" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF5F6F8" android:textSize="26dp" android:maxLines="1" android:text="— км"/>
+            android:includeFontPadding="false" android:fontFamily="sans-serif-condensed" android:textStyle="italic" android:fontFeatureSettings="tnum"
+            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— км"/>
         <TextView android:id="@+id/telemetry_outside" android:layout_width="115dp" android:layout_height="30dp"
             android:layout_marginLeft="1099dp" android:layout_marginTop="423dp" android:gravity="left|center_vertical"
-            android:includeFontPadding="false" android:fontFamily="sans-serif" android:fontFeatureSettings="tnum"
-            android:textColor="#FFF5F6F8" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
+            android:includeFontPadding="false" android:fontFamily="sans-serif-condensed" android:textStyle="italic" android:fontFeatureSettings="tnum"
+            android:textColor="#FFF1F1F1" android:textSize="26dp" android:maxLines="1" android:text="— °C"/>
         <ImageView android:id="@+id/phone" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="8dp" android:layout_marginTop="499dp" android:src="@drawable/button_phone" android:scaleType="fitXY" android:contentDescription="@string/phone" android:clickable="true" android:focusable="true" />
         <ImageView android:id="@+id/bluetooth" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="220dp" android:layout_marginTop="499dp" android:src="@drawable/button_bluetooth" android:scaleType="fitXY" android:contentDescription="@string/bluetooth" android:clickable="true" android:focusable="true" />
         <ImageView android:id="@+id/navigation" android:layout_width="204dp" android:layout_height="161dp" android:layout_marginLeft="432dp" android:layout_marginTop="499dp" android:src="@drawable/button_navigation" android:scaleType="fitXY" android:contentDescription="@string/navigation" android:clickable="true" android:focusable="true" />
@@ -38,12 +38,12 @@
             android:layout_marginLeft="196dp" android:layout_marginTop="331dp"
             android:src="@drawable/ic_high_beam" android:scaleType="fitCenter" android:visibility="invisible"
             android:contentDescription="Дальнє світло"/>
-        <ImageView android:id="@+id/indicator_turn_left" android:layout_width="34dp" android:layout_height="30dp"
-            android:layout_marginLeft="1030dp" android:layout_marginTop="342dp"
+        <ImageView android:id="@+id/indicator_turn_left" android:layout_width="36dp" android:layout_height="32dp"
+            android:layout_marginLeft="1018dp" android:layout_marginTop="331dp"
             android:src="@drawable/ic_turn_left" android:scaleType="fitCenter" android:visibility="invisible"
             android:contentDescription="Лівий поворот"/>
-        <ImageView android:id="@+id/indicator_turn_right" android:layout_width="34dp" android:layout_height="30dp"
-            android:layout_marginLeft="1069dp" android:layout_marginTop="342dp"
+        <ImageView android:id="@+id/indicator_turn_right" android:layout_width="36dp" android:layout_height="32dp"
+            android:layout_marginLeft="1064dp" android:layout_marginTop="331dp"
             android:src="@drawable/ic_turn_right" android:scaleType="fitCenter" android:visibility="invisible"
             android:contentDescription="Правий поворот"/>
         <include android:id="@+id/media_panel" layout="@layout/widget_media"
