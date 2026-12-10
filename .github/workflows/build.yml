@@ -62,10 +62,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK 28
+      - name: Install Android SDK 34
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-28" "build-tools;34.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v6

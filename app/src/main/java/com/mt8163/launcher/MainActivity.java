@@ -87,6 +87,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if(android.os.Build.VERSION.SDK_INT>=31)
+            getSplashScreen().setOnExitAnimationListener(view -> view.remove());
         setContentView(R.layout.activity_main);
         TileArt.installDesktop(this);
         telemetry=new TelemetryWidget(this);
