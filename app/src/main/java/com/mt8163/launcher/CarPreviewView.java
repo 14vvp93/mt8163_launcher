@@ -35,7 +35,7 @@ public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX, downX, downY;
     private boolean dragging;
-    private static final long HOME_ROTATE_HOLD=2000L;
+    private static final long HOME_ROTATE_HOLD=1000L;
     private long homeDownTime;
     private boolean homeHoldEligible,homeMoved,homeRotationUnlocked;
     private static final CarState SHARED_STATE = new CarState();
