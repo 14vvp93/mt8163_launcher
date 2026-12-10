@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 51
-        versionName '0.51.0-v55-demo-telemetry'
+        versionCode 52
+        versionName '0.52.0-v56-light-indicators'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

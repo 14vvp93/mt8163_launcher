@@ -34,6 +34,18 @@
         <com.mt8163.launcher.CenteredTextView android:id="@+id/date" android:layout_width="240dp" android:layout_height="29dp" android:layout_gravity="top|center_horizontal" android:layout_marginTop="117dp" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-condensed" android:textStyle="normal" android:textSize="22dp" android:textColor="@android:color/white" android:maxLines="1" />
         <TextView android:id="@+id/speed" android:layout_width="154dp" android:layout_height="53dp" android:layout_marginLeft="142dp" android:layout_marginTop="200dp" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:textStyle="bold|italic" android:textSize="49dp" android:textColor="@android:color/white" android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
         <TextView android:id="@+id/rpm" android:layout_width="164dp" android:layout_height="53dp" android:layout_marginLeft="977dp" android:layout_marginTop="200dp" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:textStyle="bold|italic" android:textSize="47dp" android:textColor="@android:color/white" android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
+        <ImageView android:id="@+id/indicator_high_beam" android:layout_width="46dp" android:layout_height="32dp"
+            android:layout_marginLeft="196dp" android:layout_marginTop="331dp"
+            android:src="@drawable/ic_high_beam" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="Дальнє світло"/>
+        <ImageView android:id="@+id/indicator_turn_left" android:layout_width="34dp" android:layout_height="30dp"
+            android:layout_marginLeft="1030dp" android:layout_marginTop="342dp"
+            android:src="@drawable/ic_turn_left" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="Лівий поворот"/>
+        <ImageView android:id="@+id/indicator_turn_right" android:layout_width="34dp" android:layout_height="30dp"
+            android:layout_marginLeft="1069dp" android:layout_marginTop="342dp"
+            android:src="@drawable/ic_turn_right" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="Правий поворот"/>
         <include android:id="@+id/media_panel" layout="@layout/widget_media"
             android:layout_width="500dp" android:layout_height="224dp"
             android:layout_marginLeft="390dp" android:layout_marginTop="157dp"

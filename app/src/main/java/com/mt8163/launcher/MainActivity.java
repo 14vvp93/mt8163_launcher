@@ -22,6 +22,9 @@ public final class MainActivity extends Activity {
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", new Locale("uk", "UA"));
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
+    private View highBeamIndicator,leftTurnIndicator,rightTurnIndicator;
+    private final CarState lampState=CarPreviewView.sharedState();
+    private int indicatorMask=-1;
     private CarPreviewView car;
     private MediaWidget media;
     private TelemetryWidget telemetry;
@@ -47,6 +50,7 @@ public final class MainActivity extends Activity {
             int rev=750+Math.round(kmh*22.5f);
             updateGauges(kmh, rev);
             updateDemoTelemetry();
+            updateLightIndicators(tick);
             long now = System.currentTimeMillis();
             long minute = now / 60000;
             if (minute != displayedMinute) {
@@ -108,6 +112,10 @@ public final class MainActivity extends Activity {
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
         rpm = findViewById(R.id.rpm);
+        highBeamIndicator=findViewById(R.id.indicator_high_beam);
+        leftTurnIndicator=findViewById(R.id.indicator_turn_left);
+        rightTurnIndicator=findViewById(R.id.indicator_turn_right);
+        updateLightIndicators(SystemClock.elapsedRealtime());
         car.setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.demo_badge).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
         findViewById(R.id.phone).setOnClickListener(v -> open(new Intent(Intent.ACTION_DIAL)));
@@ -157,6 +165,22 @@ public final class MainActivity extends Activity {
 
     private static float demoWave(long seconds,int period) {
         return (float)Math.sin(2.0*Math.PI*(seconds%period)/period);
+    }
+
+    // Same monotonic clock and blink phase as the shared Mazda lamps.
+    // No independent demo sequence: the existing lighting controls remain authoritative.
+    private void updateLightIndicators(long now) {
+        int mask;
+        synchronized(lampState) {
+            mask=(lampState.isHighBeamOn()?1:0)
+                    |(lampState.isLeftTurnLit(now)?2:0)
+                    |(lampState.isRightTurnLit(now)?4:0);
+        }
+        if(mask==indicatorMask) return;
+        indicatorMask=mask;
+        highBeamIndicator.setVisibility((mask&1)!=0?View.VISIBLE:View.INVISIBLE);
+        leftTurnIndicator.setVisibility((mask&2)!=0?View.VISIBLE:View.INVISIBLE);
+        rightTurnIndicator.setVisibility((mask&4)!=0?View.VISIBLE:View.INVISIBLE);
     }
 
     private void updateGauges(int kmh, int rev) {
