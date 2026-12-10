@@ -233,8 +233,9 @@ public final class CarPreviewView extends GLSurfaceView {
             JSONObject p=j.optJSONObject("pbrMetallicRoughness");
             if(p==null) p=new JSONObject();
             bodyPaint = "carpaint".equalsIgnoreCase(materialName);
-            cabin = "interior".equalsIgnoreCase(materialName)?1f:
-                    materialName.contains("woven insert")||materialName.equals("Cargo carpet")?2f:
+            cabin = "interior".equalsIgnoreCase(materialName)||materialName.equals("CABIN_dash_end")?1f:
+                    materialName.equals("Door card - woven insert")?5f:
+                    materialName.equals("Cargo carpet")?2f:
                     materialName.equals("Door card - charcoal grain")?4f:
                     materialName.startsWith("Door card")||materialName.startsWith("Cargo ")||materialName.startsWith("CABIN_")?3f:0f;
             windowGlass = "windowglass".equalsIgnoreCase(materialName);
@@ -248,8 +249,14 @@ public final class CarPreviewView extends GLSurfaceView {
             JSONArray c=p.optJSONArray("baseColorFactor");
             color="redglass".equalsIgnoreCase(materialName)?new float[]{.45f,.012f,.018f,.34f}:
                     lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
-            metal=tyre||windowGlass||lampLens?0f:(float)p.optDouble("metallicFactor",0);
-            rough=lampLens?.065f:windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
+            // Dark moulded plastic; retain only genuine metal handles/latches and red buckles.
+            if(materialName.startsWith("Door card")&&!materialName.contains("satin")
+                    ||materialName.equals("Cargo moulded liner")||materialName.equals("Cargo threshold rubber")) {
+                float shade=materialName.contains("recessed")||materialName.contains("switches")?.0045f:.0085f;
+                color[0]=shade; color[1]=shade+.0005f; color[2]=shade+.001f;
+            }
+            metal=tyre||windowGlass||lampLens||cabin==1f?0f:(float)p.optDouble("metallicFactor",0);
+            rough=cabin==1f?.83f:lampLens?.065f:windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
             blend=lampLens||"BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
             JSONObject ext=j.optJSONObject("extensions");
@@ -445,6 +452,11 @@ public final class CarPreviewView extends GLSurfaceView {
             int count=idx.getInt("count"), off=offset(idx), type=idx.getInt("componentType");
             if(type!=5125 && type!=5123) throw new IllegalArgumentException("Index type");
             ShortBuffer indices=indices(count);
+            // V8 BODY interior: the first 4007 triangles are the connected
+            // dashboard/floor shell. All remaining components are seats and headrests.
+            // Use its otherwise unused UV.x as a material mask; no extra draw or VBO.
+            boolean[] seat="interior".equalsIgnoreCase(mat.name)&&group.panel==null
+                    &&uv<0&&n==4834&&count==26517?new boolean[n]:null;
             OpticBounds[] bounds=mat.optic?new OpticBounds[6]:null;
             for(int i=0;i<count;i++) {
                 if(rearFilter!=0 && i%3==0) {
@@ -461,6 +473,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 int id=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
                 if(id<0 || id>=n) throw new IllegalArgumentException("Invalid index");
                 indices.put((short)id);
+                if(seat!=null&&i>=4007*3) seat[id]=true;
                 if(bounds!=null) {
                     float x=f(po+id*12),y=f(po+id*12+4),z=f(po+id*12+8)*(mirror?-1f:1f);
                     int region=OpticBounds.region(x,z,group);
@@ -487,6 +500,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 for(int k=0;k<3;k++) vertices.put(f(no+i*12+k*4)*(mirror&&k==2?-1:1));
                 OpticBounds bound=bounds==null?null:bounds[OpticBounds.region(x,z,group)];
                 if(bound!=null&&bound.valid()) vertices.put(bound.u(x,z)).put(bound.v(y));
+                else if(seat!=null) vertices.put(seat[i]?1f:0f).put(0f);
                 else vertices.put(uv<0?0:f(uv+i*8)).put(uv<0?0:f(uv+i*8+4));
             }
             vertices.flip();

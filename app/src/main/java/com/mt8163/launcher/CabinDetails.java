@@ -83,116 +83,166 @@ final class CabinDetails {
         }
     }
 
-    // Actual open dashboard edge profiles measured in BODY merged interior 0
-    // of V8. X is forward, Y up, Z outboard. Each side has its own contour.
+    // Boundary edges of the actual V8 BODY interior mesh, welded by position.
+    // Include the upper return to the windscreen and the lower sill, not
+    // just the rear-facing section at Z=.58. Coordinates in metres.
     private static final float[][] DASH_LEFT={
-        {0.7653f,0.34f,0.58f},
-        {0.7749f,0.3502f,0.58f},
-        {0.7313f,0.4252f,0.58f},
-        {0.7f,0.4925f,0.58f},
-        {0.6891f,0.5159f,0.58f},
-        {0.5807f,0.6796f,0.58f},
-        {0.5772f,0.6847f,0.58f},
-        {0.5409f,0.7318f,0.58f},
-        {0.5363f,0.7379f,0.58f},
-        {0.5331f,0.7541f,0.58f},
-        {0.5323f,0.7581f,0.58f},
-        {0.5382f,0.7896f,0.58f},
-        {0.5392f,0.7948f,0.58f},
-        {0.5571f,0.84f,0.58f},
-        {0.559f,0.8451f,0.58f},
-        {0.5898f,0.8985f,0.58f},
-        {0.5936f,0.9069f,0.58f},
-        {0.6232f,0.94f,0.58f},
-        {0.633f,0.951f,0.58f},
-        {0.6399f,0.961f,0.58f},
-        {0.6494f,0.965f,0.58f},
-        {0.6663f,0.965f,0.6f},
-        {0.7f,0.9768f,0.6004f},
-        {0.7f,0.9677f,0.6478f},
-        {0.7f,0.9831f,0.6515f},
-        {0.7f,0.9979f,0.6512f},
-        {0.7f,1.0238f,0.654f},
-        {0.7f,1.0439f,0.6611f},
-        {0.7f,1.0615f,0.6658f},
-        {0.7f,1.086f,0.6633f}
+        {.76529f,.34f,.58f},
+        {.77495f,.35017f,.58f},
+        {.73132f,.42521f,.58f},
+        {.7f,.49248f,.58f},
+        {.6891f,.5159f,.58f},
+        {.58066f,.67957f,.58f},
+        {.57908f,.68185f,.58f},
+        {.5786f,.68257f,.58f},
+        {.57722f,.68471f,.58f},
+        {.54095f,.73185f,.58f},
+        {.53629f,.73789f,.58f},
+        {.53308f,.75412f,.58f},
+        {.53232f,.75808f,.58f},
+        {.53823f,.7896f,.58f},
+        {.53923f,.79479f,.58f},
+        {.55713f,.84002f,.58f},
+        {.55896f,.84511f,.58f},
+        {.58982f,.89847f,.58f},
+        {.59358f,.90692f,.58f},
+        {.62317f,.94f,.58f},
+        {.63301f,.95101f,.58f},
+        {.63994f,.96099f,.58f},
+        {.64944f,.965f,.58f},
+        {.6402f,.965f,.57261f},
+        {.66462f,.965f,.59214f},
+        {.6663f,.965f,.6f},
+        {.6905f,.97516f,.6f},
+        {.69248f,.97552f,.6f},
+        {.6997f,.97681f,.6f},
+        {.7f,.97683f,.6f},
+        {.7f,.97779f,.59163f},
+        {.7f,.97679f,.60039f},
+        {.7f,.96774f,.64777f},
+        {.7f,.98315f,.65148f},
+        {.7f,.99785f,.65119f},
+        {.7f,1.02377f,.65399f},
+        {.7f,1.04394f,.6611f},
+        {.7f,1.04532f,.66171f},
+        {.7f,1.05099f,.66422f},
+        {.7f,1.05409f,.66468f},
+        {.7f,1.0615f,.66578f},
+        {.7f,1.07867f,.6645f},
+        {.7f,1.08601f,.66332f},
+        {.73979f,1.05744f,.67479f},
+        {.79f,1.02282f,.6818f},
+        {.84146f,.98734f,.68898f},
+        {.89379f,.96167f,.65716f},
+        {.92906f,.95728f,.58451f}
     };
     private static final float[][] DASH_RIGHT={
-        {0.778f,0.34f,0.58f},
-        {0.7811f,0.3424f,0.58f},
-        {0.7632f,0.3922f,0.58f},
-        {0.7126f,0.4861f,0.58f},
-        {0.7f,0.5034f,0.58f},
-        {0.6566f,0.5629f,0.58f},
-        {0.5811f,0.6618f,0.58f},
-        {0.5593f,0.6933f,0.58f},
-        {0.53f,0.7317f,0.58f},
-        {0.5269f,0.7442f,0.58f},
-        {0.5246f,0.7557f,0.58f},
-        {0.5263f,0.7743f,0.58f},
-        {0.5298f,0.7944f,0.58f},
-        {0.5404f,0.819f,0.58f},
-        {0.5513f,0.8423f,0.58f},
-        {0.5733f,0.8652f,0.58f},
-        {0.5897f,0.8815f,0.58f},
-        {0.6112f,0.8991f,0.58f},
-        {0.6329f,0.9124f,0.58f},
-        {0.6579f,0.9282f,0.58f},
-        {0.6841f,0.9392f,0.58f},
-        {0.7f,0.9456f,0.58f},
-        {0.7112f,0.9501f,0.58f},
-        {0.7475f,0.9573f,0.58f},
-        {0.79f,0.9575f,0.58f},
-        {0.79f,0.9818f,0.6396f},
-        {0.79f,0.965f,0.6026f},
-        {0.7707f,0.965f,0.6072f},
-        {0.7356f,0.965f,0.6078f},
-        {0.7197f,0.965f,0.6165f},
-        {0.7065f,0.965f,0.6333f},
-        {0.7f,0.965f,0.634f},
-        {0.7f,0.9793f,0.6402f},
-        {0.7f,0.9907f,0.641f},
-        {0.7f,1.0149f,0.6536f},
-        {0.7f,1.0434f,0.6564f},
-        {0.7f,1.0615f,0.6658f},
-        {0.7f,1.086f,0.6633f}
+        {.77801f,.34f,.58f},
+        {.78112f,.34235f,.58f},
+        {.76324f,.3922f,.58f},
+        {.71263f,.48608f,.58f},
+        {.7f,.5034f,.58f},
+        {.65665f,.56286f,.58f},
+        {.58113f,.66179f,.58f},
+        {.55931f,.69334f,.58f},
+        {.52997f,.73166f,.58f},
+        {.52686f,.74418f,.58f},
+        {.52456f,.75568f,.58f},
+        {.52634f,.77433f,.58f},
+        {.52985f,.79438f,.58f},
+        {.54045f,.81901f,.58f},
+        {.55132f,.8423f,.58f},
+        {.57334f,.86516f,.58f},
+        {.58974f,.88151f,.58f},
+        {.61125f,.89914f,.58f},
+        {.63293f,.9124f,.58f},
+        {.65793f,.92817f,.58f},
+        {.68411f,.93924f,.58f},
+        {.68599f,.94f,.58f},
+        {.7f,.94564f,.58f},
+        {.71119f,.95015f,.58f},
+        {.74753f,.95732f,.58f},
+        {.79f,.95751f,.58f},
+        {.79f,.947f,.54225f},
+        {.79f,.96192f,.59584f},
+        {.79f,.98181f,.63961f},
+        {.79f,.965f,.60261f},
+        {.77071f,.965f,.60721f},
+        {.73556f,.965f,.6078f},
+        {.71968f,.965f,.61646f},
+        {.70653f,.965f,.63335f},
+        {.7f,.965f,.63401f},
+        {.7f,.96773f,.63518f},
+        {.7f,.97931f,.64015f},
+        {.7f,.99073f,.64097f},
+        {.7f,1.01492f,.65356f},
+        {.7f,1.04336f,.65645f},
+        {.7f,1.04472f,.65722f},
+        {.7f,1.05158f,.66115f},
+        {.7f,1.05481f,.66266f},
+        {.7f,1.0615f,.66578f},
+        {.7f,1.08601f,.66332f},
+        {.73979f,1.05744f,.67479f},
+        {.79f,1.02571f,.67376f},
+        {.85367f,.98548f,.67245f},
+        {.9426f,.95423f,.59106f}
+    };
+    private static final float[][] SILL_LEFT={
+        {.54263f,.34f,.66246f},
+        {.58064f,.34f,.65826f},
+        {.69113f,.34f,.65653f},
+        {.7f,.34f,.65138f},
+        {.70944f,.34f,.6459f},
+        {.73884f,.34f,.62637f},
+        {.75288f,.34f,.59337f},
+        {.79f,.34f,.55338f},
+        {.79f,.30852f,.52114f},
+        {.79f,.3407f,.55409f}
+    };
+    private static final float[][] SILL_RIGHT={
+        {.54263f,.34f,.66246f},
+        {.58064f,.34f,.65826f},
+        {.69113f,.34f,.65653f},
+        {.7f,.34f,.65185f},
+        {.71091f,.34f,.64609f},
+        {.74404f,.34f,.62468f},
+        {.75664f,.34f,.59755f},
+        {.78455f,.34f,.57463f}
     };
 
-    // Stitch the cabin-facing open edge to a moulded end cap and a hidden
-    // return. The cap follows the existing rim instead of a flat rectangle.
-    // Slight inboard overlap hides sub-millimetre gaps in the source mesh.
-    private static void dashEnd(Batch trim,Batch dark,int side,float[][] edge) {
-        float[][][] section=new float[edge.length][4][];
-        for(int i=0;i<edge.length;i++) {
-            float x=edge[i][0],y=edge[i][1],z=edge[i][2];
-            float upper=Math.max(0f,Math.min(1f,(y-.94f)/.146f));
-            float outer=.685f-.013f*upper;
-            float front=.94f-.21f*upper;
-            // Match the original edge; the narrow rolled shoulder goes
-            // outwards and forward, never towards the steering wheel.
-            section[i][0]=p(x-.002f,y,side*(z-.003f));
-            section[i][1]=p(x+.012f,y,side*Math.max(z,outer-.015f));
-            section[i][2]=p(Math.max(x+.018f,front),y,side*outer);
-            section[i][3]=p(Math.max(x+.022f,front),y,side*.52f);
-        }
-        for(int i=0;i<edge.length-1;i++) {
-            trim.quad(section[i][0],section[i+1][0],section[i+1][1],section[i][1]);
-            trim.quad(section[i][1],section[i+1][1],section[i+1][2],section[i][2]);
-            dark.quad(section[i][2],section[i+1][2],section[i+1][3],section[i][3]);
-        }
-        int last=edge.length-1;
-        // Close top and bottom of the cap, with a dark lower return.
-        trim.quad(section[last][0],section[last][1],section[last][2],section[last][3]);
-        dark.quad(section[0][0],section[0][3],section[0][2],section[0][1]);
-        // The lower sill edge in the GLB extends rearwards to X=.5426.
-        // Fill the space beneath the original dash without crossing the door.
-        dark.quad(p(.5426f,.34f,side*.6625f),section[0][0],
-                  section[0][2],p(.5426f,.34f,side*.685f));
+    private static float[] sidePoint(float[] v,int side) {
+        return p(v[0],v[1],side*v[2]);
     }
 
-    private static void footwellClosure(Batch trim,Batch dark) {
-        dashEnd(trim,dark,-1,DASH_LEFT);
-        dashEnd(trim,dark,1,DASH_RIGHT);
+    // Join the complete dash rim to a gently raised moulded side surface.
+    // Use one material throughout, including the hidden returns.
+    private static void dashEnd(Batch cap,int side,float[][] edge,float[][] sill) {
+        float[] hub=p(.805f,.74f,side*.674f);
+        float[] bottom=sidePoint(edge[0],side);
+        float[] top=sidePoint(edge[edge.length-1],side);
+        float[] frontBottom=sidePoint(sill[sill.length-1],side);
+        for(int i=0;i<edge.length-1;i++)
+            cap.tri(hub,sidePoint(edge[i],side),sidePoint(edge[i+1],side));
+        cap.tri(hub,top,frontBottom);
+        cap.tri(hub,frontBottom,bottom);
+        // Close the forward return into the bulkhead, and attach the
+        // underside to the original sill contour instead of leaving a slit.
+        float[] innerTop=p(top[0],top[1],side*.50f);
+        float[] innerBottom=p(frontBottom[0],frontBottom[1],side*.50f);
+        cap.quad(top,innerTop,innerBottom,frontBottom);
+        float[] floor=p(.70f,.339f,side*.60f);
+        for(int i=0;i<sill.length-1;i++)
+            cap.tri(floor,sidePoint(sill[i],side),sidePoint(sill[i+1],side));
+        cap.tri(floor,frontBottom,bottom);
+        cap.tri(floor,bottom,sidePoint(sill[0],side));
+        cap.tri(frontBottom,innerBottom,bottom);
+        if(side>0) cap.tri(p(.79f,.33626f,.56609f),
+                           p(.79f,.35557f,.55169f),p(.79f,.34f,.56331f));
+    }
+
+    private static void footwellClosure(Batch cap) {
+        dashEnd(cap,-1,DASH_LEFT,SILL_LEFT);
+        dashEnd(cap,1,DASH_RIGHT,SILL_RIGHT);
     }
 
     // A manual Mazda has three pedals. The original dashboard surface
@@ -215,13 +265,14 @@ final class CabinDetails {
 
     // Keep the original dashboard and steering assembly: no overlapping overlays.
     static Batch[] create() {
-        Batch trim=new Batch("CABIN_plastic",.036f,.038f,.043f,0,.77f);
-        Batch dark=new Batch("CABIN_recess",.012f,.014f,.017f,0,.86f);
+        Batch trim=new Batch("CABIN_plastic",.0085f,.009f,.0095f,0,.83f);
+        Batch dark=new Batch("CABIN_recess",.0045f,.005f,.0055f,0,.86f);
+        Batch cap=new Batch("CABIN_dash_end",.0085f,.009f,.0095f,0,.83f);
         Batch satin=new Batch("CABIN_satin",.28f,.30f,.32f,.55f,.38f);
         Batch red=new Batch("CABIN_buckle",.44f,.018f,.022f,0,.55f);
 
         // Original dashboard, vents, instruments and steering wheel stay untouched.
-        footwellClosure(trim,dark);
+        footwellClosure(cap);
         pedals(dark,trim);
         // Centre tunnel, shift boot/lever, handbrake and cup holders.
         box(trim,.045f,.352f,0,.78f,.15f,.165f,.035f);
@@ -239,6 +290,6 @@ final class CabinDetails {
                 box(red,x,.510f,s*.105f,.034f,.015f,.024f,.003f);
             }
         }
-        return new Batch[]{trim,dark,satin,red};
+        return new Batch[]{trim,dark,satin,red,cap};
     }
 }

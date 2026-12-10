@@ -152,34 +152,25 @@ void main() {
         vec4 tex = texture2D(uTexture, vUv);
         c *= vec4(tex.rgb * tex.rgb, tex.a);
     }
-    // Model-local upholstery pattern follows the seats and animated door cards.
-    // Broad panels and restrained micro-pattern keep the detail readable at launcher size.
-    if (uCabin > 0.5 && uCabin < 2.5) {
-        float fabric = 1.0;
-        float insert = 1.0;
-        float seam = 0.0;
-        if (uCabin < 1.5) {
-            float side = abs(vLocal.z);
-            float seats = smoothstep(0.095,0.16,side)*(1.0-smoothstep(0.58,0.64,side))
-                * smoothstep(0.34,0.44,vLocal.y)*(1.0-smoothstep(1.22,1.30,vLocal.y))
-                * smoothstep(-1.40,-1.32,vLocal.x)*(1.0-smoothstep(0.02,0.14,vLocal.x));
-            fabric = seats;
-            float offset = abs(side-0.353);
-            insert = 1.0-smoothstep(0.125,0.155,offset);
-            seam = (1.0-smoothstep(0.0025,0.006,abs(offset-0.146)))*seats;
-            c.rgb *= mix(1.0,1.0+0.54*insert,seats);
+    // The original V8 seats are tagged by their connected mesh components
+    // in UV.x. The dashboard and its new end caps use exactly the same black.
+    if(uCabin>0.5 && uCabin<1.5) {
+        c.rgb=vec3(0.0085,0.009,0.0095);
+        if(vUv.x>0.5) {
+            vec3 cell=abs(fract(vLocal*42.0)-0.5);
+            float weave=1.0+0.16*(cell.x+cell.y+cell.z-0.75);
+            c.rgb=vec3(0.009,0.011,0.019)*weave;
         }
-        // No micro-pattern on the steering assembly / original dashboard.
-        if(fabric>0.01) {
-            vec3 cell=abs(fract(vLocal*32.0)-0.5);
-            float weave=(cell.x+cell.y+cell.z-0.75)*0.105;
-            c.rgb *= 1.0+fabric*weave;
-        }
-        c.rgb += vec3(0.017,0.018,0.020)*seam;
+    } else if(uCabin>4.5) {
+        // Black door cloth with fine, muted red warp threads, fixed to the
+        // moving door in local coordinates (no additional texture).
+        float thread=smoothstep(0.52,0.88,0.5+0.5*cos(vLocal.x*345.575));
+        float cross=0.66+0.34*cos(vLocal.y*414.69);
+        c.rgb=vec3(0.007,0.008,0.009)+vec3(0.028,0.0015,0.0025)*thread*cross;
+    } else if(uCabin>1.5 && uCabin<2.5) {
+        vec3 cell=abs(fract(vLocal*35.0)-0.5);
+        c.rgb=vec3(0.009,0.010,0.011)*(1.0+0.13*(cell.x+cell.y+cell.z-0.75));
     } else if(uCabin>3.5) {
-        // Subtle moulded grain only on charcoal door cards, in local
-        // coordinates so it follows the opening doors. Satin handles,
-        // speaker grilles and the original steering assembly are excluded.
         vec3 grain=abs(fract(vLocal*29.0)-0.5);
         c.rgb*=1.0+0.075*(grain.x+grain.y+grain.z-0.75);
     }
