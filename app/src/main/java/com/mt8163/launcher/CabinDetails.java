@@ -83,31 +83,116 @@ final class CabinDetails {
         }
     }
 
-    // Measured on the original V8 GLB: the central dashboard is already
-    // closed (X=.53-.80 at Y=.30-.90 for |Z|<=.45). Only the outboard
-    // recesses need a backing. Keep it forward of the original dashboard,
-    // below the upper trim, and inside the door hinge line.
-    private static void footwellClosure(Batch dark) {
-        final float[] ys={.30f,.46f,.62f,.78f,.90f};
-        final float[] in={.84f,.79f,.68f,.60f,.65f};
-        final float[] out={.91f,.87f,.82f,.76f,.77f};
-        for(int side:new int[]{-1,1}) {
-            float[][][] liner=new float[ys.length][3][];
-            for(int j=0;j<ys.length;j++) {
-                float outer=j==ys.length-1?.60f:.65f;
-                liner[j][0]=p(in[j],ys[j],side*.46f);
-                liner[j][1]=p((in[j]+out[j])*.5f,ys[j],side*.56f);
-                liner[j][2]=p(out[j],ys[j],side*outer);
-            }
-            for(int j=0;j<ys.length-1;j++) for(int k=0;k<2;k++)
-                dark.quad(liner[j][k],liner[j+1][k],
-                          liner[j+1][k+1],liner[j][k+1]);
-            // Low inboard return, entirely ahead of the cabin opening.
-            dark.quad(liner[0][2],liner[1][2],
-                      p(.96f,.46f,side*.60f),p(.96f,.30f,side*.60f));
-            dark.quad(liner[1][2],liner[2][2],
-                      p(.92f,.62f,side*.60f),p(.96f,.46f,side*.60f));
+    // Actual open dashboard edge profiles measured in BODY merged interior 0
+    // of V8. X is forward, Y up, Z outboard. Each side has its own contour.
+    private static final float[][] DASH_LEFT={
+        {0.7653f,0.34f,0.58f},
+        {0.7749f,0.3502f,0.58f},
+        {0.7313f,0.4252f,0.58f},
+        {0.7f,0.4925f,0.58f},
+        {0.6891f,0.5159f,0.58f},
+        {0.5807f,0.6796f,0.58f},
+        {0.5772f,0.6847f,0.58f},
+        {0.5409f,0.7318f,0.58f},
+        {0.5363f,0.7379f,0.58f},
+        {0.5331f,0.7541f,0.58f},
+        {0.5323f,0.7581f,0.58f},
+        {0.5382f,0.7896f,0.58f},
+        {0.5392f,0.7948f,0.58f},
+        {0.5571f,0.84f,0.58f},
+        {0.559f,0.8451f,0.58f},
+        {0.5898f,0.8985f,0.58f},
+        {0.5936f,0.9069f,0.58f},
+        {0.6232f,0.94f,0.58f},
+        {0.633f,0.951f,0.58f},
+        {0.6399f,0.961f,0.58f},
+        {0.6494f,0.965f,0.58f},
+        {0.6663f,0.965f,0.6f},
+        {0.7f,0.9768f,0.6004f},
+        {0.7f,0.9677f,0.6478f},
+        {0.7f,0.9831f,0.6515f},
+        {0.7f,0.9979f,0.6512f},
+        {0.7f,1.0238f,0.654f},
+        {0.7f,1.0439f,0.6611f},
+        {0.7f,1.0615f,0.6658f},
+        {0.7f,1.086f,0.6633f}
+    };
+    private static final float[][] DASH_RIGHT={
+        {0.778f,0.34f,0.58f},
+        {0.7811f,0.3424f,0.58f},
+        {0.7632f,0.3922f,0.58f},
+        {0.7126f,0.4861f,0.58f},
+        {0.7f,0.5034f,0.58f},
+        {0.6566f,0.5629f,0.58f},
+        {0.5811f,0.6618f,0.58f},
+        {0.5593f,0.6933f,0.58f},
+        {0.53f,0.7317f,0.58f},
+        {0.5269f,0.7442f,0.58f},
+        {0.5246f,0.7557f,0.58f},
+        {0.5263f,0.7743f,0.58f},
+        {0.5298f,0.7944f,0.58f},
+        {0.5404f,0.819f,0.58f},
+        {0.5513f,0.8423f,0.58f},
+        {0.5733f,0.8652f,0.58f},
+        {0.5897f,0.8815f,0.58f},
+        {0.6112f,0.8991f,0.58f},
+        {0.6329f,0.9124f,0.58f},
+        {0.6579f,0.9282f,0.58f},
+        {0.6841f,0.9392f,0.58f},
+        {0.7f,0.9456f,0.58f},
+        {0.7112f,0.9501f,0.58f},
+        {0.7475f,0.9573f,0.58f},
+        {0.79f,0.9575f,0.58f},
+        {0.79f,0.9818f,0.6396f},
+        {0.79f,0.965f,0.6026f},
+        {0.7707f,0.965f,0.6072f},
+        {0.7356f,0.965f,0.6078f},
+        {0.7197f,0.965f,0.6165f},
+        {0.7065f,0.965f,0.6333f},
+        {0.7f,0.965f,0.634f},
+        {0.7f,0.9793f,0.6402f},
+        {0.7f,0.9907f,0.641f},
+        {0.7f,1.0149f,0.6536f},
+        {0.7f,1.0434f,0.6564f},
+        {0.7f,1.0615f,0.6658f},
+        {0.7f,1.086f,0.6633f}
+    };
+
+    // Stitch the cabin-facing open edge to a moulded end cap and a hidden
+    // return. The cap follows the existing rim instead of a flat rectangle.
+    // Slight inboard overlap hides sub-millimetre gaps in the source mesh.
+    private static void dashEnd(Batch trim,Batch dark,int side,float[][] edge) {
+        float[][][] section=new float[edge.length][4][];
+        for(int i=0;i<edge.length;i++) {
+            float x=edge[i][0],y=edge[i][1],z=edge[i][2];
+            float upper=Math.max(0f,Math.min(1f,(y-.94f)/.146f));
+            float outer=.685f-.013f*upper;
+            float front=.94f-.21f*upper;
+            // Match the original edge; the narrow rolled shoulder goes
+            // outwards and forward, never towards the steering wheel.
+            section[i][0]=p(x-.002f,y,side*(z-.003f));
+            section[i][1]=p(x+.012f,y,side*Math.max(z,outer-.015f));
+            section[i][2]=p(Math.max(x+.018f,front),y,side*outer);
+            section[i][3]=p(Math.max(x+.022f,front),y,side*.52f);
         }
+        for(int i=0;i<edge.length-1;i++) {
+            trim.quad(section[i][0],section[i+1][0],section[i+1][1],section[i][1]);
+            trim.quad(section[i][1],section[i+1][1],section[i+1][2],section[i][2]);
+            dark.quad(section[i][2],section[i+1][2],section[i+1][3],section[i][3]);
+        }
+        int last=edge.length-1;
+        // Close top and bottom of the cap, with a dark lower return.
+        trim.quad(section[last][0],section[last][1],section[last][2],section[last][3]);
+        dark.quad(section[0][0],section[0][3],section[0][2],section[0][1]);
+        // The lower sill edge in the GLB extends rearwards to X=.5426.
+        // Fill the space beneath the original dash without crossing the door.
+        dark.quad(p(.5426f,.34f,side*.6625f),section[0][0],
+                  section[0][2],p(.5426f,.34f,side*.685f));
+    }
+
+    private static void footwellClosure(Batch trim,Batch dark) {
+        dashEnd(trim,dark,-1,DASH_LEFT);
+        dashEnd(trim,dark,1,DASH_RIGHT);
     }
 
     // A manual Mazda has three pedals. The original dashboard surface
@@ -136,7 +221,7 @@ final class CabinDetails {
         Batch red=new Batch("CABIN_buckle",.44f,.018f,.022f,0,.55f);
 
         // Original dashboard, vents, instruments and steering wheel stay untouched.
-        footwellClosure(dark);
+        footwellClosure(trim,dark);
         pedals(dark,trim);
         // Centre tunnel, shift boot/lever, handbrake and cup holders.
         box(trim,.045f,.352f,0,.78f,.15f,.165f,.035f);

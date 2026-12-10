@@ -295,7 +295,7 @@ void main() {
         city=cityReflection(reflected,edge,uWindowGlass);
         // Keep the stage visible in the paint without a broad luminous veil.
         // Glass keeps the original reflection strengths.
-        linear+=uBodyPaint>0.5?neon*0.62+city*0.25:neon+city;
+        linear+=neon+city*(uBodyPaint>0.5?0.25:1.0);
         if(uIndicatorCount>0) {
             vec3 spill=indicatorSpill(vPos,n,reflected,uWindowGlass);
             linear+=spill*(uBodyPaint>0.5?0.70:1.0);
