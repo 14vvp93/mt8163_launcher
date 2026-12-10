@@ -599,7 +599,7 @@ public final class CarPreviewView extends GLSurfaceView {
                     }
                 }
                 Material reverseMat=new Material(new JSONObject("{\"name\":\"REVERSE\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.58,0.60,0.62,1],\"metallicFactor\":0.12,\"roughnessFactor\":0.22}}"),lights,null);
-                Material bumperReflector=new Material(new JSONObject("{\"name\":\"BUMPER_REFLECTOR\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.008,0.014,1],\"metallicFactor\":0.08,\"roughnessFactor\":0.24}}"),lights,null);
+                Material bumperReflector=new Material(new JSONObject("{\"name\":\"BUMPER_REFLECTOR\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.16,0.003,0.005,1],\"metallicFactor\":0.08,\"roughnessFactor\":0.24}}"),lights,null);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
