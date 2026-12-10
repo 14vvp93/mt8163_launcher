@@ -4,10 +4,10 @@
     android:background="@drawable/apps_background" android:focusableInTouchMode="true">
     <FrameLayout android:id="@+id/apps_pages" android:layout_width="match_parent"
         android:layout_height="match_parent" android:layout_marginBottom="28dp"/>
-    <TextView android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
         android:layout_marginBottom="28dp" android:gravity="center" android:text="@string/apps_empty"
         android:textColor="#BFC0C8" android:textSize="18sp" android:visibility="gone"/>
-    <TextView android:id="@+id/apps_pages_indicator" android:layout_width="match_parent"
+    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/apps_pages_indicator" android:layout_width="match_parent"
         android:layout_height="28dp" android:layout_gravity="bottom" android:gravity="center"
         android:textColor="#FFFF5367" android:textSize="13sp" android:includeFontPadding="false"
         android:visibility="invisible"/>

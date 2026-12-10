@@ -53,12 +53,13 @@ final class DashboardStage {
 
         // Replace the baked Cyrillic speed unit without touching its red separator.
         restore(image,original,186,264,252,291,true);
+        restore(image,original,1028,264,1090,291,true);
         for(int[] n:SPEED_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
         for(int[] n:RPM_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
 
         // Redraw labels with a consistent weight and baseline, at native resolution.
         Paint type=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-        type.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD_ITALIC));
+        type.setTypeface(LauncherTypography.BOLD_ITALIC);
         type.setTextAlign(Paint.Align.CENTER);
         type.setTextSize(23f);
         type.setColor(0xfff5f6f8);
@@ -69,10 +70,11 @@ final class DashboardStage {
             type.setColor(n[0]>=7?0xffff283b:0xfff5f6f8);
             numeral(canvas,type,n);
         }
-        type.setTypeface(Typeface.create("sans-serif-condensed",Typeface.ITALIC));
+        type.setTypeface(LauncherTypography.ITALIC);
         type.setTextSize(23f);
         type.setColor(0xfff5f6f8);
         canvas.drawText("KM/H",219f,284f,type);
+        canvas.drawText("RPM",1059f,284f,type);
     }
     private static void numeral(Canvas c,Paint p,int[] n) {
         c.drawText(Integer.toString(n[0]),n[1],n[2]-(p.ascent()+p.descent())*.5f,p);

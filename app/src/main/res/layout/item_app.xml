@@ -6,9 +6,8 @@
     android:paddingTop="6dp" android:paddingBottom="8dp">
     <ImageView android:id="@+id/app_icon" android:layout_width="48dp" android:layout_height="48dp"
         android:scaleType="fitCenter" android:background="@android:color/transparent" android:contentDescription="@null" />
-    <TextView android:id="@+id/app_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center" android:layout_marginTop="3dp" android:includeFontPadding="false"
-        android:fontFamily="sans-serif" android:textStyle="italic" android:textColor="#F5F5F5"
+    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/app_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:layout_marginTop="3dp" android:includeFontPadding="false" android:textColor="#F5F5F5"
         android:textSize="16sp" android:maxLines="2" android:ellipsize="end"
         android:importantForAccessibility="no"/>
 </LinearLayout>

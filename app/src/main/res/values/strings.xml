@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="launcher_font_family" translatable="false">sans-serif-condensed</string>
     <string name="app_name">MT8163 Launcher</string>
     <string name="phone">Телефон</string>
     <string name="bluetooth">Bluetooth</string>

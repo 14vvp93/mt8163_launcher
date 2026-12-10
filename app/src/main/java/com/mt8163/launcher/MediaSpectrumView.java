@@ -141,6 +141,7 @@ public final class MediaSpectrumView extends View {
             paint.setShader(null);
             paint.setColor(0xffaeb0ba);
             paint.setTextSize(12*getResources().getDisplayMetrics().density);
+            paint.setTypeface(LauncherTypography.ITALIC);
             paint.setTextAlign(Paint.Align.CENTER);
             String label=!requested?"Увімкнути візуалізатор":!permitted()?"Потрібен дозвіл на аудіо":
                     unavailable?"Аудіоефект недоступний":"Очікування відтворення";

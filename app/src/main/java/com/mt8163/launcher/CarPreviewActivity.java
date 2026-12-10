@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.CompoundButton;
+import android.widget.Switch;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.SeekBar;
@@ -119,11 +120,15 @@ public final class CarPreviewActivity extends Activity {
     }
 
     private void panel(int id, CarState.Panel panel) {
-        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setPanel(panel,checked); });
+        Switch control=findViewById(id);
+        control.setSwitchTypeface(LauncherTypography.ITALIC);
+        control.setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setPanel(panel,checked); });
     }
 
     private void lamp(int id, String lamp) {
-        ((CompoundButton)findViewById(id)).setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setLamp(lamp,checked); });
+        Switch control=findViewById(id);
+        control.setSwitchTypeface(LauncherTypography.ITALIC);
+        control.setOnCheckedChangeListener((v,checked) -> { if(!syncing) car.setLamp(lamp,checked); });
     }
 
     private void checked(int id,boolean on) { ((CompoundButton)findViewById(id)).setChecked(on); }

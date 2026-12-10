@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.Locale;
@@ -42,7 +41,7 @@ final class TelemetryWidget {
             // Same condensed italic typeface as TileArt's desktop buttons.
             Canvas canvas=new Canvas(result);
             Paint label=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-            label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.ITALIC));
+            label.setTypeface(LauncherTypography.ITALIC);
             label.setTextSize(22f);
             label.setColor(0xfff1f1f1);
             canvas.drawText("Температура",178f,59f,label);

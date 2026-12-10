@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 53
-        versionName '0.53.0-v57-dashboard-polish'
+        versionCode 54
+        versionName '0.54.0-v58-unified-typography'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

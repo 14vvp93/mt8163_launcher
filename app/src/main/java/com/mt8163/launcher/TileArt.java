@@ -190,8 +190,7 @@ final class TileArt {
             symbol.recycle();
         }
         // Common optical centre, font and baseline; never reuse baked text.
-        p.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",
-                android.graphics.Typeface.ITALIC));
+        p.setTypeface(LauncherTypography.ITALIC);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(22f);
         p.setColor(0xfff1f1f1);

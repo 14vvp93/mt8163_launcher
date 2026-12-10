@@ -4,13 +4,13 @@
     android:orientation="horizontal" android:background="#09090C">
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:padding="8dp" android:text="Mazda 3 BK · 3D DEMO"
             android:textColor="#FFFFFF" android:textSize="20sp" />
         <com.mt8163.launcher.CarPreviewView android:id="@+id/car_preview"
             android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
             android:contentDescription="Обертання автомобіля" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:padding="8dp" android:text="Проведи пальцем ліворуч або праворуч"
             android:textColor="#BBBBBB" android:textSize="15sp" />
     </LinearLayout>
@@ -18,79 +18,79 @@
         android:background="#19191E" android:fillViewport="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:padding="8dp">
-            <Button android:id="@+id/close_preview" android:layout_width="match_parent"
+            <Button android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/close_preview" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Назад" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Колір кузова" android:textColor="#FFFFFF" android:textStyle="bold" android:paddingTop="8dp" />
-            <TextView android:id="@+id/paint_sample" android:layout_width="match_parent" android:layout_height="34dp"
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Колір кузова" android:textColor="#FFFFFF" android:paddingTop="8dp" />
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/paint_sample" android:layout_width="match_parent" android:layout_height="34dp"
                 android:gravity="center" android:textSize="14sp" />
             <LinearLayout android:id="@+id/paint_palette" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="horizontal" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Відтінок" android:textColor="#DDDDDD" />
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Відтінок" android:textColor="#DDDDDD" />
             <SeekBar android:id="@+id/paint_hue" android:layout_width="match_parent" android:layout_height="36dp" android:max="359" android:contentDescription="Відтінок кузова" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Насиченість" android:textColor="#DDDDDD" />
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Насиченість" android:textColor="#DDDDDD" />
             <SeekBar android:id="@+id/paint_saturation" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Насиченість кузова" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Яскравість" android:textColor="#DDDDDD" />
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Яскравість" android:textColor="#DDDDDD" />
             <SeekBar android:id="@+id/paint_value" android:layout_width="match_parent" android:layout_height="36dp" android:max="100" android:contentDescription="Яскравість кузова" />
-            <Button android:id="@+id/paint_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Базовий #525666" />
-            <TextView android:id="@+id/demo_speed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Обертання коліс: 0 км/год" android:textColor="#FFFFFF" />
+            <Button android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/paint_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Базовий #525666" />
+            <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/demo_speed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Обертання коліс: 0 км/год" android:textColor="#FFFFFF" />
             <SeekBar android:id="@+id/demo_speed" android:layout_width="match_parent" android:layout_height="40dp" android:max="220" android:contentDescription="Незалежна швидкість обертання коліс" />
-            <Button android:id="@+id/demo_speed_zero" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Зупинити колеса" />
-            <Switch android:id="@+id/reverse_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Задній хід" android:textColor="#FFFFFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/brake_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стоп-сигнали" android:textColor="#FFFFFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/front_left" android:layout_width="match_parent"
+            <Button android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/demo_speed_zero" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Зупинити колеса" />
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/reverse_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Задній хід" android:textColor="#FFFFFF" android:saveEnabled="false" />
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/brake_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стоп-сигнали" android:textColor="#FFFFFF" android:saveEnabled="false" />
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/front_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Передні ліві" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/front_right" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/front_right" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Передні праві" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/rear_left" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/rear_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Задні ліві" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/rear_right" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/rear_right" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Задні праві" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/trunk" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/trunk" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Багажник" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/headlights" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/headlights" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Ближнє світло" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/high_beam" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/high_beam" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Дальнє світло" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/front_fog" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/front_fog" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Передні ПТФ" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/rear_fog" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/rear_fog" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Задня ПТФ" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/parking" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/parking" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Габарити + номер" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/turn_left" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/turn_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Лівий поворот" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/turn_right" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/turn_right" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Правий поворот" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Switch android:id="@+id/hazards" android:layout_width="match_parent"
+            <Switch android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/hazards" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Аварійка" android:textColor="#FFFFFF" android:showText="true"
                 android:textOn="ON" android:textOff="OFF" android:saveEnabled="false" />
-            <Button android:id="@+id/reset_preview" android:layout_width="match_parent"
+            <Button android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/reset_preview" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Скинути стани" />
         </LinearLayout>
     </ScrollView>
