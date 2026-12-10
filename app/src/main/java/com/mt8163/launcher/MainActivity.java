@@ -27,7 +27,8 @@ public final class MainActivity extends Activity {
     private View mediaPanel;
     private TextView centreSwitch;
     private boolean mediaMode, resumed, glRunning;
-    private TextView clock, date, speed, rpm;
+    private TextView clock, date;
+    private RollingNumberView speed, rpm;
     private long lastDemoTick;
     private double demoSeconds;
     private long displayedMinute = -1;
@@ -134,13 +135,13 @@ public final class MainActivity extends Activity {
 
     private void updateGauges(int kmh, int rev) {
         if (kmh != previousSpeed) {
-            speed.setText(Integer.toString(kmh));
+            speed.setValue(kmh);
             // 100 km/h is upright on the reference dial.
             speedNeedle.setRotation(kmh <= 100 ? -120f + kmh * 1.2f : (kmh - 100) * 1.05f);
             previousSpeed = kmh;
         }
         if (rev != previousRpm) {
-            rpm.setText(Integer.toString(rev));
+            rpm.setValue(rev);
             rpmNeedle.setRotation(-120f + rev * 0.03f);
             previousRpm = rev;
         }
@@ -171,6 +172,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         handler.removeCallbacks(demoTick);
+        speed.finishAnimation(); rpm.finishAnimation();
         lastDemoTick=0;
         resumed=false;
         media.stop();
