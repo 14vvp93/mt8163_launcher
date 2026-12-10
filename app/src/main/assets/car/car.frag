@@ -218,8 +218,8 @@ void main() {
     if(uOptics>3.5) {
         // Passive molded red reflector: always visible, never emissive.
         vec3 env=studio(studioUv(reflected),0.20)/1.18;
-        float sheen=0.10+0.24*edge+0.15*max(env.r,max(env.g,env.b));
-        linear=vec3(0.23+0.32*nk+sheen,0.006+0.012*sheen,0.012+0.016*sheen);
+        float sheen=0.035+0.08*edge+0.05*max(env.r,max(env.g,env.b));
+        linear=vec3(0.07+0.11*nk+sheen,0.002+0.012*sheen,0.004+0.016*sheen);
     } else if(uOptics>0.5) {
         // Chrome bowls and colored optical inserts keep readable internal structure.
         vec3 env=studio(studioUv(reflected),0.15)/1.18;
