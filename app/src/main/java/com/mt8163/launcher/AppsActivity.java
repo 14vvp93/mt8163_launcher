@@ -32,6 +32,7 @@ public final class AppsActivity extends Activity {
     private TextView empty,indicator;
     private final Runnable cacheChanged=this::showCached;
     private Pager pager;
+    private static final int ROWS=3;
     private int columns, tileHeight,iconSize,perPage,page;
     private float density;
     private final GridView[] grids=new GridView[3];
@@ -49,7 +50,7 @@ public final class AppsActivity extends Activity {
         density=getResources().getDisplayMetrics().density;
         tileHeight=dp(112);
         iconSize=Math.round(tileHeight*.43f);
-        perPage=columns;
+        perPage=columns*ROWS;
         if(state!=null) page=Math.max(0,state.getInt("page"));
         pager=new Pager();
         FrameLayout host=findViewById(R.id.apps_pages);
@@ -99,13 +100,11 @@ public final class AppsActivity extends Activity {
         if(width<=0||height<=0) return;
         pager.reset();
         int anchor=page*perPage;
-        int usableWidth=width-2*dp(18)-(columns-1)*dp(10);
         int usableHeight=Math.max(1,height-dp(18)-dp(8));
-        int desired=Math.max(dp(64),Math.round(usableWidth/(float)columns*.76f));
-        int rows=Math.max(1,(usableHeight+dp(10))/(desired+dp(10)));
-        tileHeight=Math.max(1,Math.min(desired,(usableHeight-(rows-1)*dp(10))/rows));
+        // Fit exactly three rows into the viewport, including both row gaps.
+        tileHeight=Math.max(1,(usableHeight-(ROWS-1)*dp(10))/ROWS);
         iconSize=Math.round(tileHeight*.43f);
-        perPage=columns*rows;
+        perPage=columns*ROWS;
         page=Math.min(pageCount()-1,anchor/perPage);
         bindPages(true);
     }
