@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 55
-        versionName '0.55.0-v59-widget-swipes'
+        versionCode 56
+        versionName '0.56.0-v60-gps-speedometer'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

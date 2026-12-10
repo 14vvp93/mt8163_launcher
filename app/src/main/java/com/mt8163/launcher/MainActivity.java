@@ -1,6 +1,8 @@
 package com.mt8163.launcher;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -28,6 +30,12 @@ public final class MainActivity extends Activity {
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", new Locale("uk", "UA"));
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
+    private static final int GPS_PERMISSION=61;
+    private GpsSpeed gps;
+    private TextView speedUnit;
+    private boolean gpsMode,speedGesture,speedGestureCancelled;
+    private float speedDownX,speedDownY;
+    private long speedDownTime;
     private View highBeamIndicator,leftTurnIndicator,rightTurnIndicator;
     private final CarState lampState=CarPreviewView.sharedState();
     private int indicatorMask=-1;
@@ -48,7 +56,7 @@ public final class MainActivity extends Activity {
     private double demoSeconds;
     private long telemetrySecond=-1;
     private long displayedMinute = -1;
-    private int previousSpeed = -1, previousRpm = -1;
+    private int previousSpeed = Integer.MIN_VALUE, previousRpm = -1;
 
     private final Runnable demoTick = new Runnable() {
         @Override public void run() {
@@ -60,7 +68,7 @@ public final class MainActivity extends Activity {
             double nextSpeed=60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0));
             int kmh=(int)Math.round(nextSpeed);
             int rev=750+Math.round(kmh*22.5f);
-            updateGauges(kmh, rev);
+            updateGauges(gpsMode?gps.kmh(tick):kmh, rev);
             updateDemoTelemetry();
             updateLightIndicators(tick);
             long now = System.currentTimeMillis();
@@ -119,6 +127,10 @@ public final class MainActivity extends Activity {
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
+        speedUnit=findViewById(R.id.speed_unit);
+        gps=new GpsSpeed(this);
+        gpsMode=getPreferences(MODE_PRIVATE).getBoolean("gps_speed",false);
+        updateSpeedModeLabel();
         rpm = findViewById(R.id.rpm);
         highBeamIndicator=findViewById(R.id.indicator_high_beam);
         leftTurnIndicator=findViewById(R.id.indicator_turn_left);
@@ -137,10 +149,78 @@ public final class MainActivity extends Activity {
         AppMenuCache.get(this).warm();
     }
 
+    private void updateSpeedModeLabel() {
+        speedUnit.setText(gpsMode?"GPS":"KM/H");
+        speed.setContentDescription(gpsMode?"Швидкість за GPS":"Демонстраційна швидкість");
+        previousSpeed=Integer.MIN_VALUE;
+    }
+
+    private void toggleSpeedMode() {
+        gpsMode=!gpsMode;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("gps_speed",gpsMode).apply();
+        updateSpeedModeLabel();
+        if(!gpsMode) {
+            gps.stop();
+            updateSpeed((int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0))));
+            return;
+        }
+        updateSpeed(-1);
+        if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GPS_PERMISSION);
+        } else {
+            if(resumed) gps.start();
+            if(!gps.providerEnabled()) Toast.makeText(this,"Увімкніть GPS у налаштуваннях",Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(requestCode,permissions,results);
+        if(requestCode!=GPS_PERMISSION||!gpsMode) return;
+        if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED) {
+            if(resumed) gps.start();
+            if(!gps.providerEnabled()) Toast.makeText(this,"Увімкніть GPS у налаштуваннях",Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this,"Для GPS-швидкості потрібен дозвіл на місцезнаходження",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean insideSpeedometer(MotionEvent event) {
+        if(design==null||design.getScaleX()<=0f||design.getWidth()==0) return false;
+        design.getLocationOnScreen(touchLocation);
+        float unit=getResources().getDisplayMetrics().density*design.getScaleX();
+        float x=(event.getRawX()-touchLocation[0])/unit;
+        float y=(event.getRawY()-touchLocation[1])/unit;
+        // The left dial only; no overlap with the centre widget or telemetry.
+        float dx=(x-219f)/150f,dy=(y-235f)/160f;
+        return x<350f&&dx*dx+dy*dy<=1f;
+    }
+
     // Route horizontal gestures only in the central widget viewport.
     // A seek-bar gesture and a deliberately unlocked car drag belong to the child.
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        switch(event.getActionMasked()) {
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN) {
+            speedGesture=insideSpeedometer(event);
+            speedGestureCancelled=false;
+            if(speedGesture) {
+                speedDownX=event.getRawX(); speedDownY=event.getRawY();
+                speedDownTime=event.getEventTime();
+                return true;
+            }
+        } else if(speedGesture) {
+            if(action==MotionEvent.ACTION_POINTER_DOWN) speedGestureCancelled=true;
+            if(action==MotionEvent.ACTION_UP) {
+                float dx=event.getRawX()-speedDownX,dy=event.getRawY()-speedDownY;
+                float unit=design.getScaleX()*getResources().getDisplayMetrics().density;
+                long duration=Math.max(1,event.getEventTime()-speedDownTime);
+                boolean enough=Math.abs(dx)>=60f*unit||
+                        (Math.abs(dx)>=28f*unit&&Math.abs(dx)/duration>.45f*unit);
+                speedGesture=false;
+                if(!speedGestureCancelled&&enough&&Math.abs(dx)>Math.abs(dy)*1.2f) toggleSpeedMode();
+            } else if(action==MotionEvent.ACTION_CANCEL) speedGesture=false;
+            return true;
+        }
+        switch(action) {
             case MotionEvent.ACTION_DOWN:
                 centreGesture=insideCentre(event);
                 centreSwiping=false;
@@ -345,13 +425,17 @@ public final class MainActivity extends Activity {
         rightTurnIndicator.setVisibility((mask&4)!=0?View.VISIBLE:View.INVISIBLE);
     }
 
+    private void updateSpeed(int kmh) {
+        if(kmh==previousSpeed) return;
+        previousSpeed=kmh;
+        speed.setText(kmh<0?"—":Integer.toString(kmh));
+        // Keep the actual digital reading; only limit the needle to its dial.
+        int needleKmh=Math.max(0,Math.min(220,kmh));
+        speedNeedle.setRotation(needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f);
+    }
+
     private void updateGauges(int kmh, int rev) {
-        if (kmh != previousSpeed) {
-            speed.setText(Integer.toString(kmh));
-            // 100 km/h is upright on the reference dial.
-            speedNeedle.setRotation(kmh <= 100 ? -120f + kmh * 1.2f : (kmh - 100) * 1.05f);
-            previousSpeed = kmh;
-        }
+        updateSpeed(kmh);
         if (rev != previousRpm) {
             rpm.setText(Integer.toString(rev));
             rpmNeedle.setRotation(-120f + rev * 0.03f);
@@ -374,6 +458,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed=true;
+        if(gpsMode) gps.start();
         updateCentre();
         immersive();
         displayedMinute = -1;
@@ -386,6 +471,8 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(demoTick);
         lastDemoTick=0;
         resumed=false;
+        gps.stop();
+        speedGesture=false;
         cancelCentreTransition();
         centreGesture=false; centreSwiping=false; centreBlocked=false;
         media.stop();

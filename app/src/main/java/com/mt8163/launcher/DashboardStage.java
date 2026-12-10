@@ -73,7 +73,6 @@ final class DashboardStage {
         type.setTypeface(LauncherTypography.ITALIC);
         type.setTextSize(23f);
         type.setColor(0xfff5f6f8);
-        canvas.drawText("KM/H",219f,284f,type);
         canvas.drawText("RPM",1059f,284f,type);
     }
     private static void numeral(Canvas c,Paint p,int[] n) {
