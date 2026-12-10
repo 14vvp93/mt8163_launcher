@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Bundle;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -31,14 +30,13 @@ final class MediaWidget {
     private final MediaSessionManager manager;
     private final ComponentName listener;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final TextView title,artist,time,total,open;
-    private final ImageView previous,play,next,shuffle,repeat;
+    private final TextView title,artist,time,total;
+    private final ImageView previous,play,next;
     private final MediaSpectrumView spectrum;
     private final View coverFrame;
     private String coverKey;
     private boolean hasCover;
     private int accent=0xfff52c45;
-    private PlaybackState.CustomAction shuffleAction,repeatAction;
     private final ImageView art;
     private final View placeholder;
     private final SeekBar seek;
@@ -71,19 +69,15 @@ final class MediaWidget {
         previous=root.findViewById(R.id.media_previous); play=root.findViewById(R.id.media_play);
         next=root.findViewById(R.id.media_next); time=root.findViewById(R.id.media_time);
         total=root.findViewById(R.id.media_total);
-        shuffle=root.findViewById(R.id.media_shuffle); repeat=root.findViewById(R.id.media_repeat);
         spectrum=root.findViewById(R.id.media_spectrum);
         coverFrame=root.findViewById(R.id.media_cover_frame);
         title.setSelected(true); artist.setSelected(true);
         coverFrame.setClipToOutline(true);
-        shuffle.setOnClickListener(v -> custom(shuffleAction));
-        repeat.setOnClickListener(v -> custom(repeatAction));
-        open=root.findViewById(R.id.media_open); art=root.findViewById(R.id.media_art);
+        art=root.findViewById(R.id.media_art);
         placeholder=root.findViewById(R.id.media_placeholder); seek=root.findViewById(R.id.media_seek);
         previous.setOnClickListener(v -> command(0));
         play.setOnClickListener(v -> command(1));
         next.setOnClickListener(v -> command(2));
-        open.setOnClickListener(v -> openPlayer());
         root.findViewById(R.id.media_cover_frame).setOnClickListener(v -> openPlayer());
         root.findViewById(R.id.media_cover_frame).setContentDescription("Відкрити музичний застосунок");
         seek.setMax(1000);
@@ -175,11 +169,8 @@ final class MediaWidget {
         boolean access=allowed();
         duration=data==null?0:Math.max(0,data.getLong(MediaMetadata.METADATA_KEY_DURATION));
         title.setText(data==null?(controller==null?"Музика не відтворюється":"Медіаплеєр"):value(data,MediaMetadata.METADATA_KEY_TITLE,"Без назви"));
-        artist.setText(!access?"Дозвольте доступ до медіасесій":data==null?"Відкрийте музичний застосунок":value(data,MediaMetadata.METADATA_KEY_ARTIST,"Невідомий виконавець"));
+        artist.setText(!access?"Дозвольте доступ до медіасесій":data==null?"Торкніться обкладинки":value(data,MediaMetadata.METADATA_KEY_ARTIST,"Невідомий виконавець"));
         updateCover(data);
-        shuffleAction=findAction(state,"shuffle"); repeatAction=findAction(state,"repeat");
-        customButton(shuffle,shuffleAction,"Випадкове відтворення");
-        customButton(repeat,repeatAction,"Повтор");
         spectrum.setPlayback(state!=null&&state.getState()==PlaybackState.STATE_PLAYING);
         play.setImageResource(playing(state)?R.drawable.media_pause:R.drawable.media_play);
         play.setContentDescription(playing(state)?"Пауза":"Відтворити");
@@ -187,7 +178,6 @@ final class MediaWidget {
         enable(next,supports(PlaybackState.ACTION_SKIP_TO_NEXT));
         enable(play,supports(PlaybackState.ACTION_PLAY_PAUSE|(playing(state)?PlaybackState.ACTION_PAUSE:PlaybackState.ACTION_PLAY)));
         seek.setEnabled(duration>0&&supports(PlaybackState.ACTION_SEEK_TO));
-        open.setText(access?"Відкрити плеєр":"Надати доступ");
         progress();
     }
 
@@ -206,9 +196,10 @@ final class MediaWidget {
         }
         accent=cover==null?0xfff52c45:coverAccent(cover);
         GradientDrawable rim=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{accent,0xff24252c,0xff101116});
+                new int[]{0xff858a94,0xff24252c,0xff3b1420});
         rim.setCornerRadius(10*activity.getResources().getDisplayMetrics().density);
-        rim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),accent);
+        int subtle=Color.rgb((Color.red(accent)+170)/2,(Color.green(accent)+110)/2,(Color.blue(accent)+120)/2);
+        rim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),subtle);
         coverFrame.setBackground(rim);
         spectrum.setAccent(accent);
         art.animate().cancel();
@@ -234,26 +225,6 @@ final class MediaWidget {
         Color.colorToHSV(best,hsv);
         hsv[1]=Math.max(.48f,hsv[1]); hsv[2]=.96f;
         return Color.HSVToColor(hsv);
-    }
-
-    // API 28 platform MediaController has no standard repeat/shuffle setters.
-    // Only use an action explicitly advertised by the connected music player.
-    private static PlaybackState.CustomAction findAction(PlaybackState state,String name) {
-        if(state==null||state.getCustomActions()==null) return null;
-        for(PlaybackState.CustomAction action:state.getCustomActions()) {
-            String id=action.getAction().toLowerCase(Locale.ROOT);
-            if(id.contains(name)&&!id.contains("set_")&&!id.contains("set"+name)) return action;
-        }
-        return null;
-    }
-    private void customButton(ImageView button,PlaybackState.CustomAction action,String label) {
-        enable(button,action!=null);
-        button.setContentDescription(action==null?label+" — не підтримується":action.getName());
-    }
-    private void custom(PlaybackState.CustomAction action) {
-        if(controller==null||action==null) return;
-        try { controller.getTransportControls().sendCustomAction(action,action.getExtras()); }
-        catch(RuntimeException ignored) { discover(); }
     }
 
     private static String value(MediaMetadata data,String key,String fallback) {
