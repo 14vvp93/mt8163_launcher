@@ -248,18 +248,20 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        // Deep tinted metallic base, crisp directional clearcoat, no
-        // additive grey environment. Custom body colors remain linear RGB.
-        float feather=0.035+uCoat.y*0.8+uRough*0.16;
+        // Reference graphite: dark colored base and a clear glossy coat.
+        // The broad reflection is tinted by the pigment; only narrow light
+        // sources contribute an untinted specular highlight.
+        float feather=0.024+uCoat.y*0.7+uRough*0.12;
         float strip=glossStrips(reflected,feather);
         float metal=clamp(uMetal,0.0,1.0);
-        vec3 base=c.rgb*(0.055+0.50*nk*nk+0.13*nf)*(1.0-0.30*metal);
-        vec3 metallic=c.rgb*strip*(0.28+0.82*metal);
         float fresnel=0.04+0.96*edge;
-        float panel=pow(max(dot(n,normalize(key+v)),0.0),80.0);
-        float rim=pow(max(dot(n,normalize(fill+v)),0.0),110.0);
-        float coat=uCoat.x*(strip*(0.12+0.30*fresnel)+0.20*panel+0.12*rim);
-        linear=base+metallic+vec3(0.94,0.97,1.0)*coat;
+        float sky=smoothstep(0.10,0.85,reflected.y);
+        vec3 base=c.rgb*(0.035+0.38*nk*nk+0.09*nf)*(1.0-0.28*metal);
+        vec3 metallic=c.rgb*(sky*(0.16+0.30*metal)+strip*(0.45+0.90*metal));
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),96.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),128.0);
+        float coat=uCoat.x*(strip*(0.16+0.40*fresnel)+0.30*panel+0.18*rim);
+        linear=base+metallic+vec3(0.88,0.94,1.0)*coat;
     } else if(uWindowGlass>0.5) {
         // Transparent dark glass; only real reflected light adds brightness.
         float strip=glossStrips(reflected,0.055);
