@@ -292,6 +292,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final float angle, duration;
         final float[] model=new float[16], mvp=new float[16], mirrorMvp=new float[16];
         float progress;
+        float matrixYaw=Float.NaN, matrixSpin=Float.NaN, matrixProgress=Float.NaN;
         boolean wheel;
         final java.util.LinkedHashMap<String,OpticBounds[]> optics=new java.util.LinkedHashMap<>();
         Group(JSONObject node, JSONObject config) throws Exception {
@@ -355,9 +356,26 @@ public final class CarPreviewView extends GLSurfaceView {
         final int vbo, ibo, count;
         final float[] center=new float[4], worldCenter=new float[4];
         float depth;
+        // Conservative local bounds for reflection rejection. Geometry is unchanged.
+        final float minX,minY,minZ,maxX,maxY,maxZ;
+        boolean canReflect() {
+            float[] m=group.model;
+            float y=m[13]+m[1]*(m[1]>=0?minX:maxX)
+                    +m[5]*(m[5]>=0?minY:maxY)+m[9]*(m[9]>=0?minZ:maxZ);
+            // Shader fade is exactly zero at 0.48 m. Leave a margin for GPU precision.
+            return !(y>=.50f);
+        }
         Mesh(Group group,Material mat,FloatBuffer data,ShortBuffer indices,float[] c) {
             this.group=group; material=mat; count=indices.remaining();
             System.arraycopy(c,0,center,0,3); center[3]=1;
+            float lx=Float.POSITIVE_INFINITY,ly=lx,lz=lx;
+            float hx=Float.NEGATIVE_INFINITY,hy=hx,hz=hx;
+            for(int i=data.position();i+2<data.limit();i+=8) {
+                float x=data.get(i),y=data.get(i+1),z=data.get(i+2);
+                lx=Math.min(lx,x); ly=Math.min(ly,y); lz=Math.min(lz,z);
+                hx=Math.max(hx,x); hy=Math.max(hy,y); hz=Math.max(hz,z);
+            }
+            minX=lx; minY=ly; minZ=lz; maxX=hx; maxY=hy; maxZ=hz;
             int[] id=new int[2];
             GLES20.glGenBuffers(2,id,0);
             vbo=id[0]; ibo=id[1];
@@ -540,6 +558,9 @@ public final class CarPreviewView extends GLSurfaceView {
         float[] framePaint;
         boolean previousContinuous;
         boolean reflecting;
+        boolean projectionDirty=true;
+        Group lastDrawGroup;
+        Material lastDrawMaterial;
         // Courtesy lighting and the one-shot welcome are renderer-only.
         // They never write to the shared vehicle/CANBUS lamp state.
         float cabinLight, parkingWelcome, headWelcome, neonLevel=1f;
@@ -697,6 +718,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
+            projectionDirty=true;
             previousFrame=0;
             wasMoving=false;
             previousContinuous=false;
@@ -888,6 +910,7 @@ public final class CarPreviewView extends GLSurfaceView {
             // True mirror about the ground plane. The fragment shader fades the
             // reflection before the edge of the narrow desktop platform.
             Matrix.scaleM(mirrorVp,0,1f,-1f,1f);
+            projectionDirty=true;
         }
         private float smooth(float a,float b,float value) {
             float t=Math.max(0f,Math.min(1f,(value-a)/(b-a)));
@@ -935,6 +958,9 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,city);
             GLES20.glUniform1i(cityUniform,2);
             GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal); GLES20.glEnableVertexAttribArray(uv);
+            lastDrawGroup=null;
+            lastDrawMaterial=null;
+            boolean transformsChanged=projectionDirty;
             for(Group g:groups) {
                 if(g.panel!=null) {
                     float target=state.isOpen(g.panel)?1:0;
@@ -943,6 +969,11 @@ public final class CarPreviewView extends GLSurfaceView {
                     if(Math.abs(target-g.progress)<.0001f) g.progress=target;
                     moving|=g.progress!=target;
                 }
+                float spin=g.wheel?wheelAngle:0f;
+                if(!projectionDirty&&g.matrixYaw==yaw&&g.matrixSpin==spin
+                        &&g.matrixProgress==g.progress) continue;
+                g.matrixYaw=yaw; g.matrixSpin=spin; g.matrixProgress=g.progress;
+                transformsChanged=true;
                 Matrix.setIdentityM(g.model,0);
                 // Source coordinates: +X front, Y up. Rotate into frontal camera orientation.
                 Matrix.rotateM(g.model,0,yaw-90,0,1,0);
@@ -955,6 +986,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 Matrix.multiplyMM(g.mvp,0,vp,0,g.model,0);
                 if(homeMode) Matrix.multiplyMM(g.mirrorMvp,0,mirrorVp,0,g.model,0);
             }
+            projectionDirty=false;
             updateIndicatorSpill(now);
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
             if(homeMode) {
@@ -963,11 +995,13 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             for(Mesh mesh:opaque) draw(mesh,now);
             drawStruts(now);
-            for(Mesh mesh:transparent) {
-                Matrix.multiplyMV(mesh.worldCenter,0,mesh.group.model,0,mesh.center,0);
-                mesh.depth=camera[2]*mesh.worldCenter[0]+camera[6]*mesh.worldCenter[1]+camera[10]*mesh.worldCenter[2]+camera[14];
+            if(transformsChanged) {
+                for(Mesh mesh:transparent) {
+                    Matrix.multiplyMV(mesh.worldCenter,0,mesh.group.model,0,mesh.center,0);
+                    mesh.depth=camera[2]*mesh.worldCenter[0]+camera[6]*mesh.worldCenter[1]+camera[10]*mesh.worldCenter[2]+camera[14];
+                }
+                Collections.sort(transparent,(a,b)->Float.compare(a.depth,b.depth));
             }
-            Collections.sort(transparent,(a,b)->Float.compare(a.depth,b.depth));
             GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glDepthMask(false);
             for(Mesh mesh:transparent) draw(mesh,now);
@@ -1017,10 +1051,13 @@ public final class CarPreviewView extends GLSurfaceView {
             reflecting=true;
             GLES20.glUniform1f(reflectionUniform,1f);
             for(Mesh mesh:opaque)
-                if(mesh.material.cabin==0f) draw(mesh,now);
+                if(mesh.material.cabin==0f && mesh.canReflect()) draw(mesh,now);
             // Windows are above the short ground-reflection fade distance.
             // Do not submit their geometry again.
             reflecting=false;
+            // The main pass uses different MVPs and the full material uniforms.
+            lastDrawGroup=null;
+            lastDrawMaterial=null;
             GLES20.glUniform1f(reflectionUniform,0f);
             GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
         }
@@ -1037,10 +1074,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 }
             }
             if(mat.halo && !lampOn && welcome<.003f) return;
-            GLES20.glUniformMatrix4fv(matrixUniform,1,false,reflecting?m.group.mirrorMvp:m.group.mvp,0);
-            GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
-            GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
-            GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
+            if(lastDrawGroup!=m.group) {
+                GLES20.glUniformMatrix4fv(matrixUniform,1,false,reflecting?m.group.mirrorMvp:m.group.mvp,0);
+                GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
+                lastDrawGroup=m.group;
+            }
             float[] override=mat.bodyPaint?framePaint:null;
             float[] color=override!=null?override:lampOn?mat.onColor:mat.color;
             float[] glow=lampOn?mat.glow:zero;
@@ -1057,16 +1095,22 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             GLES20.glUniform4fv(colorUniform,1,color,0);
             GLES20.glUniform3fv(glowUniform,1,glow,0);
-            // The mirror branch uses only color, glow, paint and glass.
-            if(!reflecting) {
-                GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
-                GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
-                GLES20.glUniform1f(cabinUniform,mat.cabin);
-                GLES20.glUniform1f(opticsUniform,mat.name.equals("BUMPER_REFLECTOR")?4f:mat.lampLens?2f:mat.optic?1f:mat.reflector?3f:0f);
-                GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
-                GLES20.glUniform1f(metalUniform,mat.metal);
-                GLES20.glUniform1f(roughUniform,mat.rough);
-                GLES20.glUniform1f(texturedUniform,mat.textured?1:0);
+            // Identical immutable material parameters need not be resent.
+            // Dynamic color and glow above are still evaluated for every mesh.
+            if(lastDrawMaterial!=mat) {
+                GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
+                GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
+                if(!reflecting) {
+                    GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
+                    GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
+                    GLES20.glUniform1f(cabinUniform,mat.cabin);
+                    GLES20.glUniform1f(opticsUniform,mat.name.equals("BUMPER_REFLECTOR")?4f:mat.lampLens?2f:mat.optic?1f:mat.reflector?3f:0f);
+                    GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
+                    GLES20.glUniform1f(metalUniform,mat.metal);
+                    GLES20.glUniform1f(roughUniform,mat.rough);
+                    GLES20.glUniform1f(texturedUniform,mat.textured?1:0);
+                }
+                lastDrawMaterial=mat;
             }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,m.vbo);
             GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,32,0);
