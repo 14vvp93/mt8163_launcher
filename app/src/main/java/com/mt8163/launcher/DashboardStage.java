@@ -42,10 +42,11 @@ final class DashboardStage {
     };
 
     // Angles of the original major ticks, measured on the dashboard artwork.
-    // Both dials use the same centre height and optical outer text radius.
+    // Both dials use the same centre height and radial text corridor.
     private static final float[] SPEED_ANGLES={-122.5f,-92.5f,-70f,-46f,-23.2f,0f,24f,45.8f,66.5f,86.5f,105.8f,124.5f};
     private static final float[] RPM_ANGLES={-122.5f,-89.2f,-59.2f,-30.2f,0.2f,29f,59f,89.5f,121.2f};
-    private static final float DIAL_Y=235f, LABEL_OUTER=120f, LABEL_INNER=85f;
+    private static final float DIAL_Y=235f, LABEL_INNER=85f, LABEL_OUTER=130f;
+    private static final float LABEL_GAP=3f;
 
     private static void cleanInstruments(Bitmap image,Canvas canvas) {
         int[] original=new int[W*H];
@@ -74,19 +75,16 @@ final class DashboardStage {
         tick.setStrokeWidth(1.6f);
         canvas.drawLine(985.5f,109.5f,992f,121.5f,tick);
 
-        // One font size for both scales, fitted against the widest speed labels.
-        // The visible ink, not the advance width or baseline, determines the gap.
+        // Fit each scale separately. Single-digit RPM labels can be larger.
+        // Balance the actual ink between the inner ring and the outer ticks.
         Paint type=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
         type.setTypeface(LauncherTypography.BOLD_ITALIC);
         type.setTextAlign(Paint.Align.LEFT);
-        type.setTextSize(24f);
         Rect ink=new Rect();
-        while(type.getTextSize()>18f &&
-                (!labelsFit(type,ink,SPEED_LABELS,SPEED_ANGLES)
-                || !labelsFit(type,ink,RPM_LABELS,RPM_ANGLES)))
-            type.setTextSize(type.getTextSize()-.5f);
         type.setShadowLayer(1.2f,0,0.6f,0xff000000);
+        fitLabels(type,ink,SPEED_LABELS,SPEED_ANGLES,24f);
         drawLabels(canvas,type,ink,219f,SPEED_LABELS,SPEED_ANGLES,false);
+        fitLabels(type,ink,RPM_LABELS,RPM_ANGLES,30f);
         drawLabels(canvas,type,ink,1059f,RPM_LABELS,RPM_ANGLES,true);
         type.setTextAlign(Paint.Align.CENTER);
         type.setTypeface(LauncherTypography.ITALIC);
@@ -94,24 +92,49 @@ final class DashboardStage {
         type.setColor(0xfff5f6f8);
         canvas.drawText("RPM",1059f,284f,type);
     }
-    // Place the farthest corner of the ink bounds on the common outer circle.
-    // Wider labels therefore move inward automatically without changing font size.
+    private static float innerRadius(float r,float dx,float dy,float w,float h) {
+        return (float)Math.hypot(Math.max(0f,Math.abs(dx*r)-w),
+                Math.max(0f,Math.abs(dy*r)-h));
+    }
+
+    private static float outerRadius(float r,float dx,float dy,float w,float h) {
+        return (float)Math.hypot(Math.abs(dx*r)+w,Math.abs(dy*r)+h);
+    }
+
+    // Balance the two radial gaps, using the actual italic glyph bounds.
     private static float labelRadius(Rect ink,float dx,float dy) {
         float w=ink.width()*.5f,h=ink.height()*.5f;
-        float projection=Math.abs(dx)*w+Math.abs(dy)*h;
-        return (float)Math.sqrt(LABEL_OUTER*LABEL_OUTER+projection*projection-w*w-h*h)-projection;
+        float lo=LABEL_INNER,hi=LABEL_OUTER;
+        for(int i=0;i<12;i++) {
+            float r=(lo+hi)*.5f;
+            if(innerRadius(r,dx,dy,w,h)+outerRadius(r,dx,dy,w,h)
+                    <LABEL_INNER+LABEL_OUTER) lo=r;
+            else hi=r;
+        }
+        return (lo+hi)*.5f;
+    }
+
+    private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size) {
+        p.setTextSize(size);
+        while(p.getTextSize()>18f && !labelsFit(p,ink,labels,angles))
+            p.setTextSize(p.getTextSize()-.5f);
     }
 
     private static boolean labelsFit(Paint p,Rect ink,int[][] labels,float[] angles) {
+        RectF previous=null;
         for(int i=0;i<labels.length;i++) {
             String value=Integer.toString(labels[i][0]);
             p.getTextBounds(value,0,value.length(),ink);
             double a=Math.toRadians(angles[i]);
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
             float r=labelRadius(ink,dx,dy);
-            float x=Math.max(0f,Math.abs(dx*r)-ink.width()*.5f);
-            float y=Math.max(0f,Math.abs(dy*r)-ink.height()*.5f);
-            if(x*x+y*y<LABEL_INNER*LABEL_INNER) return false;
+            float w=ink.width()*.5f,h=ink.height()*.5f;
+            if(innerRadius(r,dx,dy,w,h)<LABEL_INNER+LABEL_GAP
+                    ||outerRadius(r,dx,dy,w,h)>LABEL_OUTER-LABEL_GAP) return false;
+            float x=dx*r,y=dy*r;
+            RectF current=new RectF(x-w-1f,y-h-1f,x+w+1f,y+h+1f);
+            if(previous!=null && RectF.intersects(previous,current)) return false;
+            previous=current;
         }
         return true;
     }
