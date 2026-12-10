@@ -37,6 +37,7 @@
             <SeekBar android:id="@+id/demo_speed" android:layout_width="match_parent" android:layout_height="40dp" android:max="220" android:contentDescription="Незалежна швидкість обертання коліс" />
             <Button android:id="@+id/demo_speed_zero" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Зупинити колеса" />
             <Switch android:id="@+id/reverse_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Задній хід" android:textColor="#FFFFFF" android:saveEnabled="false" />
+            <Switch android:id="@+id/brake_light" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Стоп-сигнали" android:textColor="#FFFFFF" android:saveEnabled="false" />
             <Switch android:id="@+id/front_left" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="38dp"
                 android:text="Передні ліві" android:textColor="#FFFFFF" android:showText="true"

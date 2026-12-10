@@ -12,6 +12,7 @@ uniform sampler2D uTexture;
 uniform sampler2D uStudio;
 uniform float uTextured;
 uniform float uHalo;
+uniform float uOptics;
 uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
@@ -100,19 +101,25 @@ void main() {
         return;
     }
     if (uHalo > 0.5) {
-        float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
-        if (peak < 0.001) discard;
-        vec2 p = vUv * 2.0 - 1.0;
-        float r2 = dot(p, p);
-        float fade = 1.0 - smoothstep(0.58, 1.0, r2);
-        float power = 1.0 - exp(-peak * 0.34);
-        float high = smoothstep(5.0, 10.0, peak);
-        float core = mix(0.30,0.80,high) * exp(-r2 * mix(18.0,10.0,high));
-        float bloom = mix(0.055,0.28,high) * exp(-r2 * mix(7.0,3.8,high));
-        // Delicate optical streaks; fade within the existing lamp halo mesh.
-        float streak = mix(0.035,0.15,high) * exp(-abs(p.y) * 32.0 - abs(p.x) * 5.0);
-        float alpha = (core + bloom + streak) * fade * power;
-        gl_FragColor = vec4(pow(uGlow / peak,vec3(0.4545)),alpha);
+        float peak=max(uGlow.r,max(uGlow.g,uGlow.b));
+        if(peak<0.001) discard;
+        vec3 view=normalize(vec3(0.0,0.6555,7.0));
+        float facing=max(dot(normalize(vNormal),view),0.0);
+        // A lamp facing away is not a glow source visible through the body.
+        float visible=smoothstep(0.02,0.40,facing);
+        if(visible<0.001) discard;
+        vec2 p=vUv*2.0-1.0;
+        float r2=dot(p,p);
+        float fade=1.0-smoothstep(0.48,1.0,r2);
+        float strength=1.0-exp(-peak*0.22);
+        float high=smoothstep(3.0,10.0,peak);
+        float core=0.68*exp(-r2*20.0);
+        float bloom=mix(0.09,0.24,high)*exp(-r2*4.5);
+        float streak=mix(0.035,0.16,high)*exp(-abs(p.y)*30.0-abs(p.x)*4.0);
+        vec3 hue=uGlow/peak;
+        vec3 tint=pow(hue,vec3(hue.g>0.1&&hue.g<0.6&&hue.b<0.08?0.68:0.4545));
+        float alpha=min(0.94,(core+bloom+streak)*fade*strength*visible);
+        gl_FragColor=vec4(tint,alpha);
         return;
     }
     vec4 c = uColor;
@@ -158,10 +165,36 @@ void main() {
     vec3 fill=normalize(vec3(0.7,0.4,-0.8));
     float nk=max(dot(n,key),0.0),nf=max(dot(n,fill),0.0);
     vec3 f0=mix(vec3(0.04),c.rgb,uMetal);
+    // Transparent molded outer lamp cover: use existing GLB shell normals,
+    // a single reflected environment sample and narrow dielectric glints.
+    if(uOptics>1.5&&uOptics<2.5) {
+        vec3 env=studio(studioUv(reflected),0.055)/1.18;
+        float fresnel=0.04+0.96*edge;
+        float gloss=pow(max(dot(n,normalize(key+v)),0.0),96.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),64.0);
+        vec3 spec=env*(0.26+0.62*fresnel)+vec3(0.85,0.93,1.0)*(0.65*gloss+0.38*rim);
+        float bright=max(spec.r,max(spec.g,spec.b));
+        float alpha=clamp(0.075+0.42*fresnel+0.30*smoothstep(0.06,0.65,bright),0.0,0.68);
+        gl_FragColor=vec4(clamp(sqrt(max(spec,vec3(0.0)))+vec3(0.07,0.08,0.09),0.0,1.0),alpha);
+        return;
+    }
     vec3 linear;
     // Calculate environment coordinates once, and only for reflective materials.
     // Cabin plastic/fabric and matte rubber need no environment sampling.
-    if(uBodyPaint>0.5) {
+    if(uOptics>0.5) {
+        // Chrome bowls and colored optical inserts keep readable internal structure.
+        vec3 env=studio(studioUv(reflected),0.15)/1.18;
+        float shine=pow(max(dot(n,normalize(key+v)),0.0),48.0);
+        linear=c.rgb*(0.12+0.62*nk)+env*(0.20+0.47*edge)+vec3(0.70,0.77,0.83)*shine;
+        if(uOptics<1.5) {
+            vec2 q=(vUv-0.5)*2.0;
+            float radial=length(q);
+            float bezel=smoothstep(0.68,0.78,radial)*(1.0-smoothstep(0.91,1.02,radial));
+            float recess=smoothstep(0.43,0.65,radial)*(1.0-smoothstep(0.70,0.78,radial));
+            float flutes=0.88+0.12*cos(q.x*31.4);
+            linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
+        }
+    } else if(uBodyPaint>0.5) {
         vec3 env=studio(studioUv(reflected),uRough*0.55)/1.18;
         float bright=smoothstep(0.20,0.78,max(env.r,max(env.g,env.b)));
         vec3 paintF=f0+(vec3(0.26)-f0)*edge;
@@ -222,17 +255,24 @@ void main() {
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
     float peak = max(uGlow.r, max(uGlow.g, uGlow.b));
     if (peak > 0.001) {
-        vec3 hue = uGlow / peak;
-        bool amber = hue.g > 0.15 && hue.g < 0.65 && hue.b < 0.08;
-        float high = smoothstep(5.0,10.0,peak);
-        vec3 lamp = pow(hue,vec3(amber?0.65:0.4545)) * (1.0-exp(-peak*1.35));
-        float weight = min(0.92,peak*0.44);
-        displayColor = mix(displayColor,lamp,mix(weight,0.985,high));
-        float glint = pow(nv,12.0) * (1.0-exp(-peak*0.48));
-        displayColor += lamp * glint * mix(0.10,0.30,high);
-        if (amber) {
-            float core = pow(nv,24.0);
-            displayColor = mix(displayColor,vec3(1.0,0.70,0.12),0.20*core);
+        vec3 hue=uGlow/peak;
+        bool amber=hue.g>0.15&&hue.g<0.65&&hue.b<0.08;
+        vec3 lamp=pow(hue,vec3(amber?0.68:0.4545));
+        if(uOptics>0.5&&uOptics<1.5) {
+            vec2 q=(vUv-0.5)*2.0;
+            float r2=dot(q,q);
+            float core=1.0-smoothstep(0.04,0.62,r2);
+            float rim=smoothstep(0.48,0.68,r2)*(1.0-smoothstep(0.85,1.04,r2));
+            float power=1.0-exp(-peak*0.64);
+            float mask=0.50+0.50*core;
+            displayColor=mix(displayColor,lamp*power,mask*power);
+            displayColor+=lamp*(0.19*rim+0.18*core)*power;
+            // White-hot projector center for white lamps, color preserved
+            // for amber and red signal sections.
+            float white=smoothstep(0.35,0.82,min(hue.g,hue.b));
+            displayColor=mix(displayColor,vec3(1.0),white*core*power*0.50);
+        } else {
+            displayColor=mix(displayColor,lamp,1.0-exp(-peak*0.55));
         }
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;

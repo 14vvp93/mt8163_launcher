@@ -49,31 +49,31 @@
   "lights": {
     "HEADLIGHTS": {
       "on": [
-        1,
-        0.94,
-        0.84
+        0.76,
+        0.88,
+        1
       ],
-      "emissive_strength": 4.4,
+      "emissive_strength": 8.2,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "PARKING_FRONT": {
       "on": [
         1,
-        0.91,
-        0.72
+        0.94,
+        0.8
       ],
-      "emissive_strength": 2.6,
+      "emissive_strength": 3,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "PARKING_REAR": {
       "on": [
         1,
-        0.025,
-        0.012
+        0.012,
+        0.006
       ],
-      "emissive_strength": 2.4,
+      "emissive_strength": 2.2,
       "alpha_off": 0.62,
       "alpha_on": 1
     },
@@ -90,60 +90,60 @@
     "TURN_LEFT": {
       "on": [
         1,
-        0.32,
-        0.008
+        0.28,
+        0.004
       ],
-      "emissive_strength": 4.1,
+      "emissive_strength": 6.8,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "TURN_RIGHT": {
       "on": [
         1,
-        0.32,
-        0.008
+        0.28,
+        0.004
       ],
-      "emissive_strength": 4.1,
+      "emissive_strength": 6.8,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "HIGH_BEAM": {
       "on": [
-        1,
-        0.98,
-        0.92
+        0.86,
+        0.94,
+        1
       ],
-      "emissive_strength": 11.5,
+      "emissive_strength": 12,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "FOG_FRONT": {
       "on": [
         1,
-        0.91,
-        0.66
+        0.79,
+        0.49
       ],
-      "emissive_strength": 3.8,
+      "emissive_strength": 6.4,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "FOG_REAR": {
       "on": [
         1,
-        0.007,
+        0.008,
         0.004
       ],
-      "emissive_strength": 4.2,
+      "emissive_strength": 8,
       "alpha_off": 1,
       "alpha_on": 1
     },
     "REVERSE": {
       "on": [
-        1,
-        0.98,
-        0.94
+        0.92,
+        0.96,
+        1
       ],
-      "emissive_strength": 3.2,
+      "emissive_strength": 6.1,
       "alpha_off": 1,
       "alpha_on": 1
     }

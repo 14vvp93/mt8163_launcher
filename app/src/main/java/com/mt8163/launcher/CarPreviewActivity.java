@@ -31,6 +31,7 @@ public final class CarPreviewActivity extends Activity {
         panel(R.id.trunk, CarState.Panel.TRUNK);
         lamp(R.id.headlights, "headlights");
         lamp(R.id.parking, "parking");
+        lamp(R.id.brake_light, "brake");
         lamp(R.id.hazards, "hazards");
         lamp(R.id.high_beam, "high_beam");
         lamp(R.id.reverse_light, "reverse");
@@ -52,7 +53,7 @@ public final class CarPreviewActivity extends Activity {
         findViewById(R.id.reset_preview).setOnClickListener(v -> {
             for(int id : new int[]{R.id.front_left,R.id.front_right,R.id.rear_left,
                     R.id.rear_right,R.id.trunk,R.id.headlights,R.id.parking,R.id.hazards,
-                    R.id.high_beam,R.id.front_fog,R.id.rear_fog,R.id.turn_left,R.id.turn_right,R.id.reverse_light}) {
+                    R.id.high_beam,R.id.front_fog,R.id.rear_fog,R.id.turn_left,R.id.turn_right,R.id.reverse_light,R.id.brake_light}) {
                 ((CompoundButton)findViewById(id)).setChecked(false);
             }
         });
@@ -138,6 +139,7 @@ public final class CarPreviewActivity extends Activity {
             checked(R.id.trunk,s.isOpen(CarState.Panel.TRUNK));
             checked(R.id.headlights,s.areHeadlightsOn());
             checked(R.id.parking,s.areParkingLightsOn());
+            checked(R.id.brake_light,s.isBrakeOn());
             checked(R.id.high_beam,s.isHighBeamOn());
             checked(R.id.reverse_light,s.isReverseOn());
             ((SeekBar)findViewById(R.id.demo_speed)).setProgress(s.getWheelSpeedKph());

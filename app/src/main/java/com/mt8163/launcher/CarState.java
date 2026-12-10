@@ -13,7 +13,7 @@ public final class CarState {
     static final float DEFAULT_YAW=-35f;
     private float yaw=DEFAULT_YAW;
     private int wheelSpeedKph=0;
-    private boolean reverse;
+    private boolean reverse, brake;
     public synchronized int getWheelSpeedKph() { return wheelSpeedKph; }
     private double wheelPhase;
     private long wheelStamp=-1;
@@ -23,6 +23,8 @@ public final class CarState {
     }
     public synchronized void setWheelSpeedKph(int value,long now) { advanceWheels(now); wheelSpeedKph=Math.max(0,Math.min(220,value)); }
     public synchronized float getWheelAngle(long now) { advanceWheels(now); return (float)wheelPhase; }
+    public synchronized boolean isBrakeOn() { return brake; }
+    public synchronized void setBrake(boolean on) { brake=on; }
     public synchronized boolean isReverseOn() { return reverse; }
     public synchronized void setReverse(boolean on,long now) { advanceWheels(now); reverse=on; }
 

@@ -126,6 +126,7 @@ public final class CarPreviewView extends GLSurfaceView {
             switch(lamp) {
                 case "headlights": scene.state.setHeadlights(on); break;
                 case "parking": scene.state.setParkingLights(on); break;
+                case "brake": scene.state.setBrake(on); break;
                 case "plate": scene.state.setPlateLights(on); break;
                 case "hazards": scene.state.setHazards(on,SystemClock.elapsedRealtime()); break;
                 case "high_beam": scene.state.setHighBeam(on); break;
@@ -171,7 +172,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] color, onColor, glow;
         final float metal, rough, coat, coatRough, cabin;
         final String name;
-        final boolean blend, textured, halo, bodyPaint, windowGlass;
+        final boolean blend, textured, halo, bodyPaint, windowGlass, lampLens, optic, reflector;
         Material(JSONObject j, JSONObject lights, JSONObject paint) throws Exception {
             String materialName=j.optString("name");
             halo=materialName.endsWith("_HALO");
@@ -183,17 +184,22 @@ public final class CarPreviewView extends GLSurfaceView {
                     materialName.contains("woven insert")||materialName.equals("Cargo carpet")?2f:
                     materialName.startsWith("Door card")||materialName.startsWith("Cargo ")||materialName.startsWith("CABIN_")?3f:0f;
             windowGlass = "windowglass".equalsIgnoreCase(materialName);
+            lampLens="clearglass".equalsIgnoreCase(materialName)
+                    ||"redglass".equalsIgnoreCase(materialName)
+                    ||materialName.startsWith("LAMP_LENS");
+            reflector=materialName.equals("Lamp fluted reflector");
+            optic=!halo && !name.equals("PLATE_LIGHT") && lights.has(name);
             boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
             if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
-            color=windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
-            metal=tyre||windowGlass?0f:(float)p.optDouble("metallicFactor",0);
-            rough=windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
-            blend="BLEND".equals(j.optString("alphaMode"));
+            color=lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+            metal=tyre||windowGlass||lampLens?0f:(float)p.optDouble("metallicFactor",0);
+            rough=lampLens?.065f:windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
+            blend=lampLens||"BLEND".equals(j.optString("alphaMode"));
             textured=p.has("baseColorTexture");
             JSONObject ext=j.optJSONObject("extensions");
             JSONObject cc=bodyPaint&&paint!=null?paint:ext==null?null:ext.optJSONObject("KHR_materials_clearcoat");
-            coat=tyre||windowGlass||cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
+            coat=tyre||windowGlass||lampLens||cc==null?0:(float)cc.optDouble("clearcoatFactor",0);
             coatRough=cc==null?.2f:(float)cc.optDouble("clearcoatRoughnessFactor",.2);
             JSONObject lamp=lights.optJSONObject(name);
             onColor=color.clone();
@@ -215,6 +221,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] model=new float[16], mvp=new float[16], mirrorMvp=new float[16];
         float progress;
         boolean wheel;
+        final java.util.LinkedHashMap<String,OpticBounds[]> optics=new java.util.LinkedHashMap<>();
         Group(JSONObject node, JSONObject config) throws Exception {
             String name=node.getString("name");
             panel="BODY".equals(name)?null:CarState.Panel.valueOf(name);
@@ -226,6 +233,38 @@ public final class CarPreviewView extends GLSurfaceView {
                 angle=(float)p.getDouble("open_angle_deg");
                 duration=(float)p.optDouble("duration_ms",450)/1000f;
             }
+        }
+    }
+
+    // Six local light regions: front, rear and side, for each side of the car.
+    // Bounds are accumulated from referenced vertices, never from guessed lamp positions.
+    private static final class OpticBounds {
+        final float nx,nz,tx,tz;
+        float minU=Float.POSITIVE_INFINITY,minY=Float.POSITIVE_INFINITY;
+        float maxU=Float.NEGATIVE_INFINITY,maxY=Float.NEGATIVE_INFINITY,maxN=Float.NEGATIVE_INFINITY;
+        OpticBounds(int region) {
+            float side=(region&1)==0?-1f:1f;
+            int end=region/2;
+            nx=end==0?.90f:end==1?-.90f:0f;
+            nz=end==2?side:side*.4358899f;
+            tx=-nz; tz=nx;
+        }
+        static int region(float x,float z,Group g) {
+            x+=g.pivot[0]; z+=g.pivot[2];
+            return (x>1.45f?0:x< -1.45f?2:4)+(z<0?0:1);
+        }
+        void add(float x,float y,float z) {
+            float u=tx*x+tz*z,d=nx*x+nz*z;
+            minU=Math.min(minU,u); maxU=Math.max(maxU,u);
+            minY=Math.min(minY,y); maxY=Math.max(maxY,y); maxN=Math.max(maxN,d);
+        }
+        boolean valid() { return maxU-minU>.002f && maxY-minY>.002f; }
+        float u(float x,float z) { return (tx*x+tz*z-minU)/Math.max(.002f,maxU-minU); }
+        float v(float y) { return (y-minY)/Math.max(.002f,maxY-minY); }
+        void merge(OpticBounds other) {
+            minU=Math.min(minU,other.minU); maxU=Math.max(maxU,other.maxU);
+            minY=Math.min(minY,other.minY); maxY=Math.max(maxY,other.maxY);
+            maxN=Math.max(maxN,other.maxN);
         }
     }
 
@@ -333,25 +372,44 @@ public final class CarPreviewView extends GLSurfaceView {
             if(n>65535 || norm.getInt("count")!=n) throw new IllegalArgumentException("Vertex count");
             int po=offset(pos), no=offset(norm);
             int uv=a.has("TEXCOORD_0")?offset(accessor(a.getInt("TEXCOORD_0"))):-1;
-            FloatBuffer vertices=vertices(n);
-            float[] center=new float[3];
-            for(int i=0;i<n;i++) {
-                for(int k=0;k<3;k++) { float v=f(po+i*12+k*4); if(mirror&&k==2) v=-v; vertices.put(v); center[k]+=v/n; }
-                for(int k=0;k<3;k++) vertices.put(f(no+i*12+k*4)*(mirror&&k==2?-1:1));
-                vertices.put(uv<0?0:f(uv+i*8)); vertices.put(uv<0?0:f(uv+i*8+4));
-            }
-            vertices.flip();
             JSONObject idx=accessor(primitive.getInt("indices"));
             int count=idx.getInt("count"), off=offset(idx), type=idx.getInt("componentType");
             if(type!=5125 && type!=5123) throw new IllegalArgumentException("Index type");
             ShortBuffer indices=indices(count);
+            OpticBounds[] bounds=mat.optic?new OpticBounds[6]:null;
             for(int i=0;i<count;i++) {
                 int index=mirror?(i%3==1?i+1:i%3==2?i-1:i):i;
-                int v=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
-                if(v<0 || v>=n) throw new IllegalArgumentException("Invalid index");
-                indices.put((short)v);
+                int id=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
+                if(id<0 || id>=n) throw new IllegalArgumentException("Invalid index");
+                indices.put((short)id);
+                if(bounds!=null) {
+                    float x=f(po+id*12),y=f(po+id*12+4),z=f(po+id*12+8)*(mirror?-1f:1f);
+                    int region=OpticBounds.region(x,z,group);
+                    if(bounds[region]==null) bounds[region]=new OpticBounds(region);
+                    bounds[region].add(x,y,z);
+                }
             }
             indices.flip();
+            if(bounds!=null) {
+                OpticBounds[] combined=group.optics.get(mat.name);
+                if(combined==null) { combined=new OpticBounds[6]; group.optics.put(mat.name,combined); }
+                for(int k=0;k<6;k++) if(bounds[k]!=null&&bounds[k].valid()) {
+                    if(combined[k]==null) combined[k]=new OpticBounds(k);
+                    combined[k].merge(bounds[k]);
+                }
+            }
+            FloatBuffer vertices=vertices(n);
+            float[] center=new float[3];
+            for(int i=0;i<n;i++) {
+                float x=f(po+i*12),y=f(po+i*12+4),z=f(po+i*12+8)*(mirror?-1f:1f);
+                vertices.put(x).put(y).put(z);
+                center[0]+=x/n; center[1]+=y/n; center[2]+=z/n;
+                for(int k=0;k<3;k++) vertices.put(f(no+i*12+k*4)*(mirror&&k==2?-1:1));
+                OpticBounds bound=bounds==null?null:bounds[OpticBounds.region(x,z,group)];
+                if(bound!=null&&bound.valid()) vertices.put(bound.u(x,z)).put(bound.v(y));
+                else vertices.put(uv<0?0:f(uv+i*8)).put(uv<0?0:f(uv+i*8+4));
+            }
+            vertices.flip();
             return new Mesh(group,mat,vertices,indices,center);
         }
     }
@@ -383,7 +441,7 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, texture, studio, city;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, texture, studio, city;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -411,6 +469,7 @@ public final class CarPreviewView extends GLSurfaceView {
             haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow"); cabinUniform=uniform("uCabin");
             reflectionUniform=uniform("uReflection"); cityUniform=uniform("uCity");
             cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
+            opticsUniform=uniform("uOptics");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(modelData(context));
@@ -467,6 +526,7 @@ public final class CarPreviewView extends GLSurfaceView {
                         JSONArray primitives=mesh.getJSONArray("primitives");
                         for(int j=0;j<primitives.length();j++) {
                             JSONObject p=primitives.getJSONObject(j); Material m=mats[p.getInt("material")];
+                            if(m.halo && !m.name.equals("PLATE_LIGHT")) continue;
                             if(group.panel==null && (m.name.equals("tire")||m.name.equals("material")||m.name.equals("chrome")||m.name.equals("brakedisk"))) {
                                 splitWheels(g,p,group,m);
                             } else (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
@@ -474,6 +534,9 @@ public final class CarPreviewView extends GLSurfaceView {
                         }
                     }
                 }
+                // Rebuild local halos for every actual light section, including
+                // the mirrored right reverse lamp and the fender repeaters.
+                for(Group group:groups) buildOpticHalos(group,lights);
                 // Small, material-batched interior details fixed to the original body.
                 Group cabinGroup=null;
                 for(Group group:groups) if(group.panel==null&&!group.wheel) { cabinGroup=group; break; }
@@ -513,6 +576,37 @@ public final class CarPreviewView extends GLSurfaceView {
             cabinLight=state.areCabinDoorsOpen()?1f:0f;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+        }
+        private void buildOpticHalos(Group group,JSONObject lights) throws Exception {
+            for(java.util.Map.Entry<String,OpticBounds[]> entry:group.optics.entrySet()) {
+                OpticBounds[] sections=entry.getValue();
+                int n=0;
+                for(OpticBounds o:sections) if(o!=null&&o.valid()) n++;
+                if(n==0) continue;
+                Material mat=new Material(new JSONObject().put("name",entry.getKey()+"_HALO"),lights,null);
+                FloatBuffer v=ByteBuffer.allocateDirect(n*4*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                ShortBuffer idx=ByteBuffer.allocateDirect(n*6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
+                int first=0;
+                for(OpticBounds o:sections) {
+                    if(o==null||!o.valid()) continue;
+                    float u=(o.minU+o.maxU)*.5f,y=(o.minY+o.maxY)*.5f;
+                    float w=Math.max(.035f,Math.min(.24f,(o.maxU-o.minU)*1.35f));
+                    float h=Math.max(.032f,Math.min(.18f,(o.maxY-o.minY)*1.5f));
+                    float d=o.maxN+.022f;
+                    for(int k=0;k<4;k++) {
+                        float uu=(k&1)==0?0f:1f,vv=k<2?0f:1f;
+                        float t=u+(2f*uu-1f)*w;
+                        v.put(o.nx*d+o.tx*t).put(y+(2f*vv-1f)*h).put(o.nz*d+o.tz*t);
+                        v.put(o.nx).put(0f).put(o.nz).put(uu).put(vv);
+                    }
+                    idx.put((short)first).put((short)(first+1)).put((short)(first+2));
+                    idx.put((short)(first+2)).put((short)(first+1)).put((short)(first+3));
+                    first+=4;
+                }
+                v.flip(); idx.flip();
+                halos.add(new Mesh(group,mat,v,idx,new float[]{0,0,0}));
+            }
+            group.optics.clear();
         }
         // Partition indexed triangles at load time. Keep non-wheel chrome and trim fixed.
         private void splitWheels(Glb g,JSONObject p,Group body,Material mat) throws Exception {
@@ -744,7 +838,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glDepthMask(false);
             for(Mesh mesh:transparent) draw(mesh,now);
             // Additive local light spill: no framebuffer, blur or extra textures.
-            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE,GLES20.GL_ONE);
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA);
             for(Mesh mesh:halos) draw(mesh,now);
             GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND);
             GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal); GLES20.glDisableVertexAttribArray(uv);
@@ -795,6 +889,10 @@ public final class CarPreviewView extends GLSurfaceView {
             float[] override=mat.bodyPaint?framePaint:null;
             float[] color=override!=null?override:lampOn?mat.onColor:mat.color;
             float[] glow=lampOn?mat.glow:zero;
+            if(lampOn&&mat.name.equals("PARKING_REAR")&&state.isBrakeOn()) {
+                for(int i=0;i<3;i++) welcomeGlow[i]=mat.glow[i]*3.6f;
+                glow=welcomeGlow;
+            }
             if(welcome>.003f) {
                 for(int i=0;i<4;i++)
                     welcomeColor[i]=mat.color[i]+(mat.onColor[i]-mat.color[i])*welcome;
@@ -809,6 +907,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
                 GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
                 GLES20.glUniform1f(cabinUniform,mat.cabin);
+                GLES20.glUniform1f(opticsUniform,mat.lampLens?2f:mat.optic?1f:mat.reflector?3f:0f);
                 GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
                 GLES20.glUniform1f(metalUniform,mat.metal);
                 GLES20.glUniform1f(roughUniform,mat.rough);
@@ -824,7 +923,8 @@ public final class CarPreviewView extends GLSurfaceView {
         private boolean lit(String name,long now) {
             switch(name) {
                 case "HEADLIGHTS": return state.areHeadlightsOn();
-                case "PARKING_FRONT": case "PARKING_REAR": return state.areParkingLightsOn();
+                case "PARKING_FRONT": return state.areParkingLightsOn();
+                case "PARKING_REAR": return state.areParkingLightsOn()||state.isBrakeOn();
                 case "PLATE_LIGHT": return state.areParkingLightsOn();
                 case "HIGH_BEAM": return state.isHighBeamOn();
                 case "REVERSE": return state.isReverseOn();
