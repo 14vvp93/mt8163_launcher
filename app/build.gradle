@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 43
-        versionName '0.43.0-v47-indicator-reflectors'
+        versionCode 44
+        versionName '0.44.0-v48-media-widget'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

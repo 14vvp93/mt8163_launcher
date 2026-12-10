@@ -6,6 +6,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -28,8 +31,14 @@ final class MediaWidget {
     private final MediaSessionManager manager;
     private final ComponentName listener;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final TextView title,artist,time,open;
-    private final ImageView previous,play,next;
+    private final TextView title,artist,time,total,open;
+    private final ImageView previous,play,next,shuffle,repeat;
+    private final MediaSpectrumView spectrum;
+    private final View coverFrame;
+    private String coverKey;
+    private boolean hasCover;
+    private int accent=0xfff52c45;
+    private PlaybackState.CustomAction shuffleAction,repeatAction;
     private final ImageView art;
     private final View placeholder;
     private final SeekBar seek;
@@ -48,6 +57,8 @@ final class MediaWidget {
             // A different player may begin playback without changing the session list.
             if(controller==null||!playing(controller.getPlaybackState())) discover();
             progress();
+            PlaybackState current=controller==null?null:controller.getPlaybackState();
+            spectrum.setPlayback(current!=null&&current.getState()==PlaybackState.STATE_PLAYING);
             handler.postDelayed(this,1000);
         }
     };
@@ -59,6 +70,14 @@ final class MediaWidget {
         title=root.findViewById(R.id.media_title); artist=root.findViewById(R.id.media_artist);
         previous=root.findViewById(R.id.media_previous); play=root.findViewById(R.id.media_play);
         next=root.findViewById(R.id.media_next); time=root.findViewById(R.id.media_time);
+        total=root.findViewById(R.id.media_total);
+        shuffle=root.findViewById(R.id.media_shuffle); repeat=root.findViewById(R.id.media_repeat);
+        spectrum=root.findViewById(R.id.media_spectrum);
+        coverFrame=root.findViewById(R.id.media_cover_frame);
+        title.setSelected(true); artist.setSelected(true);
+        coverFrame.setClipToOutline(true);
+        shuffle.setOnClickListener(v -> custom(shuffleAction));
+        repeat.setOnClickListener(v -> custom(repeatAction));
         open=root.findViewById(R.id.media_open); art=root.findViewById(R.id.media_art);
         placeholder=root.findViewById(R.id.media_placeholder); seek=root.findViewById(R.id.media_seek);
         previous.setOnClickListener(v -> command(0));
@@ -70,7 +89,7 @@ final class MediaWidget {
         seek.setMax(1000);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar,int value,boolean fromUser) {
-                if(fromUser&&duration>0) time.setText(format(duration*value/1000)+" / "+format(duration));
+                if(fromUser&&duration>0) time.setText(format(duration*value/1000));
             }
             @Override public void onStartTrackingTouch(SeekBar bar) { dragging=true; }
             @Override public void onStopTrackingTouch(SeekBar bar) {
@@ -100,6 +119,9 @@ final class MediaWidget {
         if(registered&&manager!=null) manager.removeOnActiveSessionsChangedListener(sessions);
         registered=false;
         attach(null);
+        spectrum.setPlayback(false);
+        art.animate().cancel(); art.setAlpha(1f);
+        art.setImageDrawable(null); coverKey=null; hasCover=false;
     }
 
     private void discover() {
@@ -127,6 +149,7 @@ final class MediaWidget {
     private void attach(MediaController nextController) {
         if(controller!=null) controller.unregisterCallback(callback);
         controller=nextController;
+        coverKey=null;
         if(controller!=null) controller.registerCallback(callback,handler);
         if(started) refresh();
     }
@@ -153,11 +176,11 @@ final class MediaWidget {
         duration=data==null?0:Math.max(0,data.getLong(MediaMetadata.METADATA_KEY_DURATION));
         title.setText(data==null?(controller==null?"Музика не відтворюється":"Медіаплеєр"):value(data,MediaMetadata.METADATA_KEY_TITLE,"Без назви"));
         artist.setText(!access?"Дозвольте доступ до медіасесій":data==null?"Відкрийте музичний застосунок":value(data,MediaMetadata.METADATA_KEY_ARTIST,"Невідомий виконавець"));
-        Bitmap cover=data==null?null:data.getBitmap(MediaMetadata.METADATA_KEY_ART);
-        if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-        if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        art.setImageBitmap(cover);
-        placeholder.setVisibility(cover==null?View.VISIBLE:View.GONE);
+        updateCover(data);
+        shuffleAction=findAction(state,"shuffle"); repeatAction=findAction(state,"repeat");
+        customButton(shuffle,shuffleAction,"Випадкове відтворення");
+        customButton(repeat,repeatAction,"Повтор");
+        spectrum.setPlayback(state!=null&&state.getState()==PlaybackState.STATE_PLAYING);
         play.setImageResource(playing(state)?R.drawable.media_pause:R.drawable.media_play);
         play.setContentDescription(playing(state)?"Пауза":"Відтворити");
         enable(previous,supports(PlaybackState.ACTION_SKIP_TO_PREVIOUS));
@@ -166,6 +189,71 @@ final class MediaWidget {
         seek.setEnabled(duration>0&&supports(PlaybackState.ACTION_SEEK_TO));
         open.setText(access?"Відкрити плеєр":"Надати доступ");
         progress();
+    }
+
+    private void updateCover(MediaMetadata data) {
+        String key=data==null?"":String.valueOf(data.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))+"\n"+title.getText()+"\n"+artist.getText()+"\n"+data.getString(MediaMetadata.METADATA_KEY_ALBUM);
+        if(key.equals(coverKey)&&hasCover) return;
+        Bitmap cover=data==null?null:data.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        if(key.equals(coverKey)&&cover==null) return;
+        coverKey=key; hasCover=cover!=null;
+        if(cover!=null) {
+            int max=Math.max(cover.getWidth(),cover.getHeight());
+            if(max>256) cover=Bitmap.createScaledBitmap(cover,Math.max(1,cover.getWidth()*256/max),
+                    Math.max(1,cover.getHeight()*256/max),true);
+        }
+        accent=cover==null?0xfff52c45:coverAccent(cover);
+        GradientDrawable rim=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{accent,0xff24252c,0xff101116});
+        rim.setCornerRadius(10*activity.getResources().getDisplayMetrics().density);
+        rim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),accent);
+        coverFrame.setBackground(rim);
+        spectrum.setAccent(accent);
+        art.animate().cancel();
+        art.setImageBitmap(cover);
+        placeholder.setVisibility(cover==null?View.VISIBLE:View.GONE);
+        art.setAlpha(cover==null?1f:.35f);
+        if(cover!=null) art.animate().alpha(1f).setDuration(180).start();
+    }
+
+    // Sample 36 pixels once per new cover, no Palette library or large allocation.
+    private static int coverAccent(Bitmap b) {
+        if(b.isRecycled()) return 0xfff52c45;
+        int best=0xfff52c45; float score=0;
+        float[] hsv=new float[3];
+        try {
+            for(int y=0;y<6;y++) for(int x=0;x<6;x++) {
+                int c=b.getPixel((2*x+1)*b.getWidth()/12,(2*y+1)*b.getHeight()/12);
+                Color.colorToHSV(c,hsv);
+                float s=hsv[1]*hsv[2];
+                if(s>score&&hsv[1]>.24f&&hsv[2]>.20f) { score=s; best=c; }
+            }
+        } catch(RuntimeException ignored) { return 0xfff52c45; }
+        Color.colorToHSV(best,hsv);
+        hsv[1]=Math.max(.48f,hsv[1]); hsv[2]=.96f;
+        return Color.HSVToColor(hsv);
+    }
+
+    // API 28 platform MediaController has no standard repeat/shuffle setters.
+    // Only use an action explicitly advertised by the connected music player.
+    private static PlaybackState.CustomAction findAction(PlaybackState state,String name) {
+        if(state==null||state.getCustomActions()==null) return null;
+        for(PlaybackState.CustomAction action:state.getCustomActions()) {
+            String id=action.getAction().toLowerCase(Locale.ROOT);
+            if(id.contains(name)&&!id.contains("set_")&&!id.contains("set"+name)) return action;
+        }
+        return null;
+    }
+    private void customButton(ImageView button,PlaybackState.CustomAction action,String label) {
+        enable(button,action!=null);
+        button.setContentDescription(action==null?label+" — не підтримується":action.getName());
+    }
+    private void custom(PlaybackState.CustomAction action) {
+        if(controller==null||action==null) return;
+        try { controller.getTransportControls().sendCustomAction(action,action.getExtras()); }
+        catch(RuntimeException ignored) { discover(); }
     }
 
     private static String value(MediaMetadata data,String key,String fallback) {
@@ -181,7 +269,8 @@ final class MediaWidget {
             position+=Math.max(0,(long)((SystemClock.elapsedRealtime()-s.getLastPositionUpdateTime())*s.getPlaybackSpeed()));
         if(duration>0) position=Math.min(position,duration);
         seek.setProgress(duration>0?(int)(1000.0*position/duration):0);
-        time.setText(format(position)+" / "+(duration>0?format(duration):"--:--"));
+        time.setText(format(position));
+        total.setText(duration>0?format(duration):"--:--");
     }
     private static String format(long ms) {
         long sec=ms/1000;
