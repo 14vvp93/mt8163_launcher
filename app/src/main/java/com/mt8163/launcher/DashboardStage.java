@@ -41,6 +41,12 @@ final class DashboardStage {
         {8,1157,288,1145,271,1170,305}
     };
 
+    // Angles of the original major ticks, measured on the dashboard artwork.
+    // Both dials use the same centre height and optical outer text radius.
+    private static final float[] SPEED_ANGLES={-122.5f,-92.5f,-70f,-46f,-23.2f,0f,24f,45.8f,66.5f,86.5f,105.8f,124.5f};
+    private static final float[] RPM_ANGLES={-122.5f,-89.2f,-59.2f,-30.2f,0.2f,29f,59f,89.5f,121.2f};
+    private static final float DIAL_Y=235f, LABEL_OUTER=120f, LABEL_INNER=85f;
+
     private static void cleanInstruments(Bitmap image,Canvas canvas) {
         int[] original=new int[W*H];
         image.getPixels(original,0,W,0,0,W,H);
@@ -68,26 +74,61 @@ final class DashboardStage {
         tick.setStrokeWidth(1.6f);
         canvas.drawLine(985.5f,109.5f,992f,121.5f,tick);
 
-        // Redraw labels with a consistent weight and baseline, at native resolution.
+        // One font size for both scales, fitted against the widest speed labels.
+        // The visible ink, not the advance width or baseline, determines the gap.
         Paint type=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
         type.setTypeface(LauncherTypography.BOLD_ITALIC);
-        type.setTextAlign(Paint.Align.CENTER);
-        type.setTextSize(23f);
-        type.setColor(0xfff5f6f8);
+        type.setTextAlign(Paint.Align.LEFT);
+        type.setTextSize(24f);
+        Rect ink=new Rect();
+        while(type.getTextSize()>18f &&
+                (!labelsFit(type,ink,SPEED_LABELS,SPEED_ANGLES)
+                || !labelsFit(type,ink,RPM_LABELS,RPM_ANGLES)))
+            type.setTextSize(type.getTextSize()-.5f);
         type.setShadowLayer(1.2f,0,0.6f,0xff000000);
-        for(int[] n:SPEED_LABELS) numeral(canvas,type,n);
-        type.setTextSize(30f);
-        for(int[] n:RPM_LABELS) {
-            type.setColor(n[0]>=7?0xffff283b:0xfff5f6f8);
-            numeral(canvas,type,n);
-        }
+        drawLabels(canvas,type,ink,219f,SPEED_LABELS,SPEED_ANGLES,false);
+        drawLabels(canvas,type,ink,1059f,RPM_LABELS,RPM_ANGLES,true);
+        type.setTextAlign(Paint.Align.CENTER);
         type.setTypeface(LauncherTypography.ITALIC);
         type.setTextSize(23f);
         type.setColor(0xfff5f6f8);
         canvas.drawText("RPM",1059f,284f,type);
     }
-    private static void numeral(Canvas c,Paint p,int[] n) {
-        c.drawText(Integer.toString(n[0]),n[1],n[2]-(p.ascent()+p.descent())*.5f,p);
+    // Place the farthest corner of the ink bounds on the common outer circle.
+    // Wider labels therefore move inward automatically without changing font size.
+    private static float labelRadius(Rect ink,float dx,float dy) {
+        float w=ink.width()*.5f,h=ink.height()*.5f;
+        float projection=Math.abs(dx)*w+Math.abs(dy)*h;
+        return (float)Math.sqrt(LABEL_OUTER*LABEL_OUTER+projection*projection-w*w-h*h)-projection;
+    }
+
+    private static boolean labelsFit(Paint p,Rect ink,int[][] labels,float[] angles) {
+        for(int i=0;i<labels.length;i++) {
+            String value=Integer.toString(labels[i][0]);
+            p.getTextBounds(value,0,value.length(),ink);
+            double a=Math.toRadians(angles[i]);
+            float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
+            float r=labelRadius(ink,dx,dy);
+            float x=Math.max(0f,Math.abs(dx*r)-ink.width()*.5f);
+            float y=Math.max(0f,Math.abs(dy*r)-ink.height()*.5f);
+            if(x*x+y*y<LABEL_INNER*LABEL_INNER) return false;
+        }
+        return true;
+    }
+
+    private static void drawLabels(Canvas c,Paint p,Rect ink,float cx,
+                                   int[][] labels,float[] angles,boolean rpm) {
+        for(int i=0;i<labels.length;i++) {
+            int number=labels[i][0];
+            String value=Integer.toString(number);
+            p.getTextBounds(value,0,value.length(),ink);
+            double a=Math.toRadians(angles[i]);
+            float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
+            float r=labelRadius(ink,dx,dy);
+            p.setColor(rpm&&number>=7?0xffff283b:0xfff5f6f8);
+            c.drawText(value,cx+dx*r-ink.exactCenterX(),
+                    DIAL_Y+dy*r-ink.exactCenterY(),p);
+        }
     }
 
     // Reconstruct the original dark surface from neighbouring pixels, with a
