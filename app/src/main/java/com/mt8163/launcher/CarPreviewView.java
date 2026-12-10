@@ -121,11 +121,21 @@ public final class CarPreviewView extends GLSurfaceView {
             for (int depth : new int[]{24,16}) {
                 int[] spec = {EGL10.EGL_RED_SIZE,8,EGL10.EGL_GREEN_SIZE,8,
                         EGL10.EGL_BLUE_SIZE,8,EGL10.EGL_ALPHA_SIZE,8,EGL10.EGL_DEPTH_SIZE,depth,
+                        EGL10.EGL_SURFACE_TYPE,EGL10.EGL_WINDOW_BIT,
                         0x3040,4,0x3032,samples>0?1:0,0x3031,samples,EGL10.EGL_NONE};
                 int[] count = new int[1];
-                EGLConfig[] configs = new EGLConfig[1];
-                if (egl.eglChooseConfig(display,spec,configs,1,count) && count[0]>0)
-                    return configs[0];
+                if (!egl.eglChooseConfig(display,spec,null,0,count) || count[0]==0) continue;
+                EGLConfig[] configs = new EGLConfig[count[0]];
+                if (!egl.eglChooseConfig(display,spec,configs,configs.length,count)) continue;
+                int[] actual = new int[1];
+                for (int i=0;i<count[0];i++) {
+                    EGLConfig config=configs[i];
+                    if (!egl.eglGetConfigAttrib(display,config,0x3032,actual)
+                            || actual[0]!=(samples>0?1:0)) continue;
+                    if (!egl.eglGetConfigAttrib(display,config,0x3031,actual)
+                            || actual[0]!=samples) continue;
+                    return config;
+                }
             }
         }
         throw new IllegalStateException("No GLES2 EGL configuration");
@@ -518,6 +528,8 @@ public final class CarPreviewView extends GLSurfaceView {
         float wheelAngle;
         Group hatch;
         Mesh groundShadow;
+        int shadowWheelsUniform;
+        final float[] shadowWheels=new float[4];
         final float[] projection=new float[16], camera=new float[16], vp=new float[16];
         final float[] zero=new float[3];
         final float[] mirrorVp=new float[16];
@@ -544,6 +556,9 @@ public final class CarPreviewView extends GLSurfaceView {
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
             GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            int[] samples=new int[1];
+            GLES20.glGetIntegerv(0x80A9,samples,0); // GL_SAMPLES
+            android.util.Log.i("CarPreview","Actual MSAA samples: "+samples[0]);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=GLES20.glCreateProgram();
             int vs, fs;
@@ -564,6 +579,7 @@ public final class CarPreviewView extends GLSurfaceView {
             textureUniform=uniform("uTexture"); studioUniform=uniform("uStudio");
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow"); cabinUniform=uniform("uCabin");
+            shadowWheelsUniform=uniform("uShadowWheels");
             reflectionUniform=uniform("uReflection"); cityUniform=uniform("uCity");
             cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
             opticsUniform=uniform("uOptics");
@@ -665,6 +681,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 if(homeMode) {
                     JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
                     Material shadowMat=new Material(new JSONObject("{\"name\":\"GROUND_SHADOW\"}"),lights,null);
+                    // Axle and track positions from the actual tire bounds.
+                    shadowWheels[0]=(wheels[0].pivot[0]+wheels[1].pivot[0])*.5f;
+                    shadowWheels[1]=(wheels[2].pivot[0]+wheels[3].pivot[0])*.5f;
+                    shadowWheels[2]=(wheels[0].pivot[2]+wheels[2].pivot[2])*.5f;
+                    shadowWheels[3]=(wheels[1].pivot[2]+wheels[3].pivot[2])*.5f;
                     groundShadow=shadowMesh(new Group(bodyNode,panels),shadowMat);
                 }
                 if(hatch!=null) {
@@ -766,7 +787,7 @@ public final class CarPreviewView extends GLSurfaceView {
             ShortBuffer idx=ByteBuffer.allocateDirect(6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
             for(int i=0;i<4;i++) {
                 float u=(i&1)==0?0:1, w=i<2?0:1;
-                v.put((2*u-1)*2.33f).put(.012f).put((2*w-1)*1.02f);
+                v.put((2*u-1)*2.48f).put(.012f).put((2*w-1)*1.18f);
                 v.put(0).put(1).put(0).put(u).put(w);
             }
             idx.put((short)0).put((short)1).put((short)2).put((short)2).put((short)1).put((short)3);
@@ -782,6 +803,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA,GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glDepthMask(false);
+            GLES20.glUniform4fv(shadowWheelsUniform,1,shadowWheels,0);
             draw(groundShadow,now);
             GLES20.glDepthMask(true);
             GLES20.glDisable(GLES20.GL_BLEND);

@@ -18,6 +18,7 @@ uniform vec4 uIndicatorPoints[6];
 uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
+uniform vec4 uShadowWheels;
 uniform float uCabin;
 uniform float uCabinLight;
 uniform float uNeonLevel;
@@ -139,10 +140,19 @@ void main() {
         return;
     }
     if (uGroundShadow > 0.5) {
-        vec2 p=abs(vUv*2.0-1.0);
-        float radius=length(p*vec2(0.94,1.0));
-        float falloff=1.0-smoothstep(0.22,0.94,radius);
-        gl_FragColor=vec4(0.0,0.0,0.0,0.48*falloff);
+        vec2 p=vUv*2.0-1.0;
+        vec2 local=p*vec2(2.48,1.18);
+        float radius=length(p*vec2(0.96,1.05));
+        float body=1.0-smoothstep(0.24,0.94,radius);
+        // Nearest axle and side give all four tire contact patches in one pass.
+        float dx=min(abs(local.x-uShadowWheels.x),abs(local.x-uShadowWheels.y));
+        float dz=min(abs(local.y-uShadowWheels.z),abs(local.y-uShadowWheels.w));
+        vec2 tire=vec2(dx/0.34,dz/0.23);
+        float contact=1.0-smoothstep(0.16,1.0,dot(tire,tire));
+        float edgeFade=(1.0-smoothstep(0.85,1.0,abs(p.x)))*
+                       (1.0-smoothstep(0.88,1.0,abs(p.y)));
+        float alpha=(1.0-(1.0-0.56*body)*(1.0-0.52*contact))*edgeFade;
+        gl_FragColor=vec4(0.0,0.0,0.0,alpha);
         return;
     }
     if (uHalo > 0.5) {
