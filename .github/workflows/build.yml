@@ -41,7 +41,8 @@ jobs:
             echo "Unable to read versionName from app/build.gradle"
             exit 1
           fi
-          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          COMMIT="$(git rev-parse --short=7 HEAD)"
+          echo "apk=mt8163_launcher_${VERSION_NAME}_${COMMIT}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
@@ -49,15 +50,15 @@ jobs:
       - name: Rename APK
         shell: bash
         env:
-          VERSION_NAME: ${{ steps.version.outputs.name }}
+          APK_NAME: ${{ steps.version.outputs.apk }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/mt8163_launcher_${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/$APK_NAME"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: dist/mt8163_launcher_${{ steps.version.outputs.name }}.apk
+          path: dist/${{ steps.version.outputs.apk }}
           archive: false
           if-no-files-found: error
           retention-days: 14
