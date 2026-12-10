@@ -192,7 +192,8 @@ public final class CarPreviewView extends GLSurfaceView {
             boolean tyre = "tire".equalsIgnoreCase(materialName) || "Tyre rubber".equalsIgnoreCase(materialName);
             if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
-            color=lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+            color="redglass".equalsIgnoreCase(materialName)?new float[]{.45f,.012f,.018f,.34f}:
+                    lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
             metal=tyre||windowGlass||lampLens?0f:(float)p.optDouble("metallicFactor",0);
             rough=lampLens?.065f:windowGlass?.10f:tyre?.88f:(float)p.optDouble("roughnessFactor",.6);
             blend=lampLens||"BLEND".equals(j.optString("alphaMode"));
@@ -265,6 +266,15 @@ public final class CarPreviewView extends GLSurfaceView {
             minU=Math.min(minU,other.minU); maxU=Math.max(maxU,other.maxU);
             minY=Math.min(minY,other.minY); maxY=Math.max(maxY,other.maxY);
             maxN=Math.max(maxN,other.maxN);
+        }
+    }
+
+    private static final class IndicatorSource {
+        final Group group;
+        final String lamp;
+        final float[] local;
+        IndicatorSource(Group group,String lamp,float[] local) {
+            this.group=group; this.lamp=lamp; this.local=local;
         }
     }
 
@@ -366,6 +376,11 @@ public final class CarPreviewView extends GLSurfaceView {
         }
         Mesh mesh(JSONObject primitive,Group group,Material mat) throws Exception { return mesh(primitive,group,mat,false); }
         Mesh mesh(JSONObject primitive,Group group,Material mat,boolean mirror) throws Exception {
+            return mesh(primitive,group,mat,mirror,0);
+        }
+        // For shared redglass geometry: split passive lower bumper reflectors
+        // from upper lamp covers using referenced triangle positions.
+        Mesh mesh(JSONObject primitive,Group group,Material mat,boolean mirror,int rearFilter) throws Exception {
             JSONObject a=primitive.getJSONObject("attributes");
             JSONObject pos=accessor(a.getInt("POSITION")), norm=accessor(a.getInt("NORMAL"));
             int n=pos.getInt("count");
@@ -378,6 +393,16 @@ public final class CarPreviewView extends GLSurfaceView {
             ShortBuffer indices=indices(count);
             OpticBounds[] bounds=mat.optic?new OpticBounds[6]:null;
             for(int i=0;i<count;i++) {
+                if(rearFilter!=0 && i%3==0) {
+                    float x=0f,y=0f;
+                    for(int k=0;k<3;k++) {
+                        int id=type==5125?data.getInt(off+(i+k)*4):data.getShort(off+(i+k)*2)&65535;
+                        if(id<0||id>=n) throw new IllegalArgumentException("Invalid index");
+                        x+=f(po+id*12); y+=f(po+id*12+4);
+                    }
+                    boolean bumper=x/3f+group.pivot[0]<-1.52f && y/3f+group.pivot[1]<.64f;
+                    if(bumper!=(rearFilter>0)) { i+=2; continue; }
+                }
                 int index=mirror?(i%3==1?i+1:i%3==2?i-1:i):i;
                 int id=type==5125?data.getInt(off+index*4):data.getShort(off+index*2)&65535;
                 if(id<0 || id>=n) throw new IllegalArgumentException("Invalid index");
@@ -390,6 +415,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 }
             }
             indices.flip();
+            if(!indices.hasRemaining()) return null;
             if(bounds!=null) {
                 OpticBounds[] combined=group.optics.get(mat.name);
                 if(combined==null) { combined=new OpticBounds[6]; group.optics.put(mat.name,combined); }
@@ -428,6 +454,9 @@ public final class CarPreviewView extends GLSurfaceView {
         final float[] zero=new float[3];
         final float[] mirrorVp=new float[16];
         final FramePacer pacer=new FramePacer();
+        final List<IndicatorSource> indicatorSources=new ArrayList<>();
+        final float[] indicatorPoints=new float[24], indicatorWorld=new float[4];
+        int indicatorCount;
         float[] framePaint;
         boolean previousContinuous;
         boolean reflecting;
@@ -441,7 +470,7 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, texture, studio, city;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, indicatorPointsUniform, indicatorCountUniform, texture, studio, city;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -470,7 +499,9 @@ public final class CarPreviewView extends GLSurfaceView {
             reflectionUniform=uniform("uReflection"); cityUniform=uniform("uCity");
             cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
             opticsUniform=uniform("uOptics");
-            groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); hatch=null; groundShadow=null;
+            indicatorPointsUniform=uniform("uIndicatorPoints[0]");
+            indicatorCountUniform=uniform("uIndicatorCount");
+            groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); indicatorSources.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(modelData(context));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
@@ -514,6 +545,7 @@ public final class CarPreviewView extends GLSurfaceView {
                     }
                 }
                 Material reverseMat=new Material(new JSONObject("{\"name\":\"REVERSE\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.58,0.60,0.62,1],\"metallicFactor\":0.12,\"roughnessFactor\":0.22}}"),lights,null);
+                Material bumperReflector=new Material(new JSONObject("{\"name\":\"BUMPER_REFLECTOR\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.008,0.014,1],\"metallicFactor\":0.08,\"roughnessFactor\":0.24}}"),lights,null);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");
                 for(int i=0;i<children.length();i++) {
                     JSONObject node=nodes.getJSONObject(children.getInt(i));
@@ -527,6 +559,13 @@ public final class CarPreviewView extends GLSurfaceView {
                         for(int j=0;j<primitives.length();j++) {
                             JSONObject p=primitives.getJSONObject(j); Material m=mats[p.getInt("material")];
                             if(m.halo && !m.name.equals("PLATE_LIGHT")) continue;
+                            if(group.panel==null && !group.wheel && "redglass".equalsIgnoreCase(m.name)) {
+                                Mesh passive=g.mesh(p,group,bumperReflector,false,1);
+                                Mesh cover=g.mesh(p,group,m,false,-1);
+                                if(passive!=null) opaque.add(passive);
+                                if(cover!=null) transparent.add(cover);
+                                continue;
+                            }
                             if(group.panel==null && (m.name.equals("tire")||m.name.equals("material")||m.name.equals("chrome")||m.name.equals("brakedisk"))) {
                                 splitWheels(g,p,group,m);
                             } else (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
@@ -592,7 +631,11 @@ public final class CarPreviewView extends GLSurfaceView {
                     float u=(o.minU+o.maxU)*.5f,y=(o.minY+o.maxY)*.5f;
                     float w=Math.max(.035f,Math.min(.24f,(o.maxU-o.minU)*1.35f));
                     float h=Math.max(.032f,Math.min(.18f,(o.maxY-o.minY)*1.5f));
+                    boolean amber=entry.getKey().equals("TURN_LEFT")||entry.getKey().equals("TURN_RIGHT")||entry.getKey().equals("HAZARDS");
+                    if(amber) { w*=1.18f; h*=1.12f; }
                     float d=o.maxN+.022f;
+                    if(amber) indicatorSources.add(new IndicatorSource(group,
+                            entry.getKey(),new float[]{o.nx*d+o.tx*u,y,o.nz*d+o.tz*u,1f}));
                     for(int k=0;k<4;k++) {
                         float uu=(k&1)==0?0f:1f,vv=k<2?0f:1f;
                         float t=u+(2f*uu-1f)*w;
@@ -822,6 +865,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 Matrix.multiplyMM(g.mvp,0,vp,0,g.model,0);
                 if(homeMode) Matrix.multiplyMM(g.mirrorMvp,0,mirrorVp,0,g.model,0);
             }
+            updateIndicatorSpill(now);
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
             if(homeMode) {
                 drawWetReflection(now);
@@ -858,6 +902,23 @@ public final class CarPreviewView extends GLSurfaceView {
         // Ground-plane, depth-tested mirror of the existing exterior. No FBO,
         // extra geometry, blur texture or readback. Premultiplied output is
         // written once per visible reflected surface, then normal depth resets.
+        private void updateIndicatorSpill(long now) {
+            indicatorCount=0;
+            if(state.isBlinking()) {
+                for(IndicatorSource source:indicatorSources) {
+                    if(indicatorCount>=6) break;
+                    if(!lit(source.lamp,now)) continue;
+                    Matrix.multiplyMV(indicatorWorld,0,source.group.model,0,source.local,0);
+                    int k=indicatorCount++*4;
+                    indicatorPoints[k]=indicatorWorld[0];
+                    indicatorPoints[k+1]=indicatorWorld[1];
+                    indicatorPoints[k+2]=indicatorWorld[2];
+                    indicatorPoints[k+3]=1f;
+                }
+            }
+            GLES20.glUniform1i(indicatorCountUniform,indicatorCount);
+            if(indicatorCount>0) GLES20.glUniform4fv(indicatorPointsUniform,indicatorCount,indicatorPoints,0);
+        }
         private void drawWetReflection(long now) {
             reflecting=true;
             GLES20.glUniform1f(reflectionUniform,1f);
@@ -907,7 +968,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
                 GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
                 GLES20.glUniform1f(cabinUniform,mat.cabin);
-                GLES20.glUniform1f(opticsUniform,mat.lampLens?2f:mat.optic?1f:mat.reflector?3f:0f);
+                GLES20.glUniform1f(opticsUniform,mat.name.equals("BUMPER_REFLECTOR")?4f:mat.lampLens?2f:mat.optic?1f:mat.reflector?3f:0f);
                 GLES20.glUniform2f(coatUniform,mat.coat,mat.coatRough);
                 GLES20.glUniform1f(metalUniform,mat.metal);
                 GLES20.glUniform1f(roughUniform,mat.rough);

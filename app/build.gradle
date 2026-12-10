@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 42
-        versionName '0.42.0-v46-optical-lights'
+        versionCode 43
+        versionName '0.43.0-v47-indicator-reflectors'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

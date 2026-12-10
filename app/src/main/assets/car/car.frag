@@ -13,6 +13,8 @@ uniform sampler2D uStudio;
 uniform float uTextured;
 uniform float uHalo;
 uniform float uOptics;
+uniform int uIndicatorCount;
+uniform vec4 uIndicatorPoints[6];
 uniform float uBodyPaint;
 uniform float uWindowGlass;
 uniform float uGroundShadow;
@@ -75,6 +77,26 @@ vec3 cityReflection(vec3 ray,float edge,float glass) {
     return light*bright*fade*mix(0.21,0.30,glass)*mix(0.38,1.0,edge);
 }
 
+// Nearby paint/glass only: weak amber reflection follows the actual
+// animated indicator position, and is zero on the off phase.
+vec3 indicatorSpill(vec3 pos,vec3 n,vec3 ray,float glass) {
+    float energy=0.0;
+    for(int i=0;i<6;i++) {
+        if(i>=uIndicatorCount) break;
+        vec3 d=uIndicatorPoints[i].xyz-pos;
+        float r2=dot(d,d);
+        if(r2<0.36 && r2>0.0001) {
+            vec3 l=d*inversesqrt(r2);
+            float range=1.0-smoothstep(0.025,0.36,r2);
+            float spec=max(dot(ray,l),0.0);
+            float s2=spec*spec;
+            float glossy=s2*s2*s2;
+            energy+=range*(0.035*max(dot(n,l),0.0)*(1.0-glass)+0.085*glossy);
+        }
+    }
+    return vec3(1.0,0.27,0.018)*min(0.12,energy)*mix(1.0,0.68,glass);
+}
+
 void main() {
     if (uReflection > 0.5) {
         // Real inverted geometry, visible only near ground contact. No fake
@@ -117,7 +139,10 @@ void main() {
         float bloom=mix(0.09,0.24,high)*exp(-r2*4.5);
         float streak=mix(0.035,0.16,high)*exp(-abs(p.y)*30.0-abs(p.x)*4.0);
         vec3 hue=uGlow/peak;
-        vec3 tint=pow(hue,vec3(hue.g>0.1&&hue.g<0.6&&hue.b<0.08?0.68:0.4545));
+        bool amber=hue.g>0.1&&hue.g<0.6&&hue.b<0.08;
+        vec3 tint=pow(hue,vec3(amber?0.68:0.4545));
+        // A small soft gold flare, not a white flash across the car.
+        if(amber) streak+=0.09*exp(-abs(p.y)*18.0-abs(p.x)*3.2);
         float alpha=min(0.94,(core+bloom+streak)*fade*strength*visible);
         gl_FragColor=vec4(tint,alpha);
         return;
@@ -174,14 +199,22 @@ void main() {
         float rim=pow(max(dot(n,normalize(fill+v)),0.0),64.0);
         vec3 spec=env*(0.26+0.62*fresnel)+vec3(0.85,0.93,1.0)*(0.65*gloss+0.38*rim);
         float bright=max(spec.r,max(spec.g,spec.b));
-        float alpha=clamp(0.075+0.42*fresnel+0.30*smoothstep(0.06,0.65,bright),0.0,0.68);
-        gl_FragColor=vec4(clamp(sqrt(max(spec,vec3(0.0)))+vec3(0.07,0.08,0.09),0.0,1.0),alpha);
+        bool red=c.r>c.g*3.0;
+        float alpha=clamp((red?0.26:0.075)+0.36*fresnel+0.26*smoothstep(0.06,0.65,bright),0.0,0.68);
+        vec3 tint=red?vec3(0.59,0.025,0.04):vec3(0.07,0.08,0.09);
+        if(uIndicatorCount>0) spec+=indicatorSpill(vPos,n,reflected,1.0);
+        gl_FragColor=vec4(clamp(sqrt(max(spec,vec3(0.0)))*(red?vec3(0.78,0.32,0.34):vec3(1.0))+tint,0.0,1.0),alpha);
         return;
     }
     vec3 linear;
     // Calculate environment coordinates once, and only for reflective materials.
     // Cabin plastic/fabric and matte rubber need no environment sampling.
-    if(uOptics>0.5) {
+    if(uOptics>3.5) {
+        // Passive molded red reflector: always visible, never emissive.
+        vec3 env=studio(studioUv(reflected),0.20)/1.18;
+        float sheen=0.10+0.24*edge+0.15*max(env.r,max(env.g,env.b));
+        linear=vec3(0.23+0.32*nk+sheen,0.006+0.012*sheen,0.012+0.016*sheen);
+    } else if(uOptics>0.5) {
         // Chrome bowls and colored optical inserts keep readable internal structure.
         vec3 env=studio(studioUv(reflected),0.15)/1.18;
         float shine=pow(max(dot(n,normalize(key+v)),0.0),48.0);
@@ -250,6 +283,7 @@ void main() {
         neon=neonReflection(vPos,n,reflected,edge,uWindowGlass)*uNeonLevel;
         city=cityReflection(reflected,edge,uWindowGlass);
         linear+=neon+city;
+        if(uIndicatorCount>0) linear+=indicatorSpill(vPos,n,reflected,uWindowGlass);
     }
     // Low-cost filmic-like shoulder, then approximate linear-to-sRGB.
     vec3 displayColor = pow(max(vec3(0.0), linear / (vec3(1.0) + linear * 0.24)),vec3(0.4545));
