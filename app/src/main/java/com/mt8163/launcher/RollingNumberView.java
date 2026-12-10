@@ -8,14 +8,14 @@ import android.text.TextPaint;
 import android.util.AttributeSet;
 import android.widget.TextView;
 
-/** Short odometer-style digit roll. No timers or allocations in the drawing loop. */
+/** Brief in-place digit crossfade. No scfading or continuous animation. */
 public final class RollingNumberView extends TextView {
-    private static final long DURATION=90L;
+    private static final long DURATION=70L;
     private final TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private int latest=-1,shown=-1,destination=-1;
     private String oldDigits="",newDigits="";
     private long start;
-    private boolean rolling;
+    private boolean fading;
 
     public RollingNumberView(Context context,AttributeSet attrs) {
         super(context,attrs);
@@ -24,39 +24,39 @@ public final class RollingNumberView extends TextView {
     void setValue(int value) {
         if(value==latest) return;
         latest=value;
-        // Keep the accessible text current even while its digits are rolling.
+        // Keep the accessible text current even during the transition.
         setText(Integer.toString(value));
         if(shown<0||!isShown()||!isAttachedToWindow()) {
             finishAnimation();
-        } else if(!rolling) {
+        } else if(!fading) {
             begin(SystemClock.uptimeMillis());
         }
     }
 
     private void begin(long now) {
-        if(shown==latest) { rolling=false; invalidate(); return; }
+        if(shown==latest) { fading=false; invalidate(); return; }
         destination=latest;
         oldDigits=Integer.toString(shown);
         newDigits=Integer.toString(destination);
         start=now;
-        rolling=true;
+        fading=true;
         invalidate();
     }
 
     void finishAnimation() {
-        rolling=false;
+        fading=false;
         shown=destination=latest;
         invalidate();
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if(!rolling) { super.onDraw(canvas); return; }
+        if(!fading) { super.onDraw(canvas); return; }
         long now=SystemClock.uptimeMillis();
         float t=Math.min(1f,(now-start)/(float)DURATION);
         if(t>=1f) {
             shown=destination;
             if(shown==latest) {
-                rolling=false;
+                fading=false;
                 super.onDraw(canvas);
                 return;
             }
@@ -74,28 +74,27 @@ public final class RollingNumberView extends TextView {
         float centre=(getPaddingLeft()+getWidth()-getPaddingRight())*.5f;
         float oldRight=centre+oldDigits.length()*advance*.5f;
         float newRight=centre+newDigits.length()*advance*.5f;
-        float right=oldRight+(newRight-oldRight)*p;
         float baseline=getBaseline();
-        float travel=Math.min(getHeight()*.62f,getTextSize()*.64f);
-        float direction=destination>shown?1f:-1f;
+        boolean sameLength=oldDigits.length()==newDigits.length();
         int count=Math.max(oldDigits.length(),newDigits.length());
         int save=canvas.save();
         canvas.clipRect(getPaddingLeft(),getPaddingTop(),
                 getWidth()-getPaddingRight(),getHeight()-getPaddingBottom());
         for(int slot=0;slot<count;slot++) {
             int oi=oldDigits.length()-1-slot,ni=newDigits.length()-1-slot;
-            float x=right-(slot+1)*advance;
-            if(oi>=0&&ni>=0&&oldDigits.charAt(oi)==newDigits.charAt(ni)) {
+            float oldX=oldRight-(slot+1)*advance;
+            float newX=newRight-(slot+1)*advance;
+            if(sameLength&&oi>=0&&ni>=0&&oldDigits.charAt(oi)==newDigits.charAt(ni)) {
                 ink.setAlpha(alpha);
-                canvas.drawText(newDigits,ni,ni+1,x,baseline,ink);
+                canvas.drawText(newDigits,ni,ni+1,newX,baseline,ink);
             } else {
                 if(oi>=0&&p<1f) {
                     ink.setAlpha(Math.round(alpha*(1f-p)));
-                    canvas.drawText(oldDigits,oi,oi+1,x,baseline-direction*travel*p,ink);
+                    canvas.drawText(oldDigits,oi,oi+1,oldX,baseline,ink);
                 }
                 if(ni>=0&&p>0f) {
                     ink.setAlpha(Math.round(alpha*p));
-                    canvas.drawText(newDigits,ni,ni+1,x,baseline+direction*travel*(1f-p),ink);
+                    canvas.drawText(newDigits,ni,ni+1,newX,baseline,ink);
                 }
             }
         }
