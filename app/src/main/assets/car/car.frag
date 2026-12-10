@@ -35,15 +35,27 @@ vec3 studio(vec2 uv,float rough) {
     return mix(linear,vec3(dot(linear,vec3(0.2126,0.7152,0.0722))),0.18)*1.18;
 }
 
-// Long, narrow studio softboxes reflected by the curved metal and glass.
-// Directional (not screen-space): they follow the surface normals as the car rotates.
-// Two smooth masks, no additional textures or per-pixel loops.
-float glossStrips(vec3 ray) {
-    float mainStrip=(1.0-smoothstep(0.018,0.075,abs(ray.y-0.43-0.09*ray.x)))
-                   *smoothstep(-0.22,0.58,ray.z);
-    float sideStrip=(1.0-smoothstep(0.012,0.052,abs(ray.y-0.18+0.06*ray.x)))
-                   *smoothstep(0.05,0.75,abs(ray.x));
-    return max(mainStrip,sideStrip*0.70);
+// High-contrast dark studio. Rectangular reflected softboxes follow the
+// actual surface normals. No grey ambient texture is used for paint or glass.
+// A long roof light and two side strips give crisp highlights on curved panels.
+float softbox(vec3 ray,vec3 center,vec3 across,float width,float height,float feather) {
+    float f=dot(ray,center);
+    if(f<0.02) return 0.0;
+    float x=abs(dot(ray,across));
+    float y=abs(dot(ray,cross(center,across)));
+    return (1.0-smoothstep(width*f,(width+feather)*f,x))*
+           (1.0-smoothstep(height*f,(height+feather)*f,y));
+}
+float glossStrips(vec3 ray,float feather) {
+    float roof=softbox(ray,vec3(0.0,0.83205,-0.55470),vec3(1.0,0.0,0.0),
+                       1.35,0.075,feather);
+    float left=softbox(ray,vec3(-0.94072,0.33866,0.0),vec3(0.0,0.0,1.0),
+                       1.10,0.065,feather);
+    float right=softbox(ray,vec3(0.94072,0.33866,0.0),vec3(0.0,0.0,1.0),
+                        1.10,0.065,feather);
+    float front=softbox(ray,vec3(0.0,0.6,0.8),vec3(1.0,0.0,0.0),
+                        0.95,0.10,feather*1.6);
+    return max(max(roof,left),max(right*0.80,front*0.72));
 }
 
 // The actual stage ring lies on the ground, not on the roof or the windows.
@@ -236,34 +248,24 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        // Dark metallic base under a clear, glossy coat. The low-frequency
-        // grey studio background is rejected instead of added over the paint.
-        vec3 env=studio(studioUv(reflected),uCoat.y)/1.18;
-        float lum=dot(env,vec3(0.2126,0.7152,0.0722));
-        float softbox=smoothstep(0.40,0.74,lum);
-        softbox*=softbox*(1.0-smoothstep(0.72,0.98,reflected.y));
-        float strip=glossStrips(reflected);
-        // Diffuse shading supplies shape and dark panel gaps, not a grey veil.
-        vec3 base=c.rgb*(0.065+0.43*nk+0.22*nk*nk+0.12*nf)
-                         *(1.0-0.35*uMetal);
-        vec3 metalReflection=c.rgb*(0.28*softbox+0.72*strip)
-                                      *(0.38+0.62*uMetal);
-        float panel=pow(max(dot(n,normalize(key+v)),0.0),72.0);
-        float rim=pow(max(dot(n,normalize(fill+v)),0.0),104.0);
-        float fresnel=0.22+0.78*edge;
-        float coat=uCoat.x*(0.028*softbox*fresnel
-                   +strip*(0.11+0.23*fresnel)+0.23*panel+0.12*rim);
-        linear=base+metalReflection+vec3(0.94,0.97,1.0)*coat;
+        // Deep tinted metallic base, crisp directional clearcoat, no
+        // additive grey environment. Custom body colors remain linear RGB.
+        float feather=0.035+uCoat.y*0.8+uRough*0.16;
+        float strip=glossStrips(reflected,feather);
+        float metal=clamp(uMetal,0.0,1.0);
+        vec3 base=c.rgb*(0.055+0.50*nk*nk+0.13*nf)*(1.0-0.30*metal);
+        vec3 metallic=c.rgb*strip*(0.28+0.82*metal);
+        float fresnel=0.04+0.96*edge;
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),80.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),110.0);
+        float coat=uCoat.x*(strip*(0.12+0.30*fresnel)+0.20*panel+0.12*rim);
+        linear=base+metallic+vec3(0.94,0.97,1.0)*coat;
     } else if(uWindowGlass>0.5) {
-        // Clear tinted glazing, not a translucent grey sheet. Reflections
-        // remain localized on the glass and the cabin is visible through it.
-        vec3 env=studio(studioUv(reflected),0.035)/1.18;
-        float lum=dot(env,vec3(0.2126,0.7152,0.0722));
-        float light=smoothstep(0.50,0.78,lum);
-        float glint=pow(max(dot(n,normalize(key+v)),0.0),96.0);
-        float strip=glossStrips(reflected);
-        linear=c.rgb*0.42+vec3(0.87,0.93,1.0)*
-            (0.022*light*(0.30+0.70*edge)+0.09*strip+0.10*glint);
+        // Transparent dark glass; only real reflected light adds brightness.
+        float strip=glossStrips(reflected,0.055);
+        float glint=pow(max(dot(n,normalize(key+v)),0.0),90.0);
+        linear=c.rgb*0.28+vec3(0.88,0.94,1.0)*
+            (strip*(0.07+0.20*edge)+0.10*glint);
     } else {
         float diffuse=0.12+1.10*nk+0.18*nf;
         linear=c.rgb*diffuse*(1.0-uMetal*0.60);
@@ -346,8 +348,8 @@ void main() {
     if (uWindowGlass > 0.5) {
         // Clear at normal incidence; only grazing angles and actual
         // reflected highlights increase opacity.
-        alpha=c.a+(1.0-c.a)*edge*0.30;
-        alpha+=(1.0-alpha)*0.13*smoothstep(0.10,0.42,max(displayColor.r,max(displayColor.g,displayColor.b)));
+        alpha=c.a+(1.0-c.a)*edge*0.20;
+        alpha+=(1.0-alpha)*0.30*smoothstep(0.045,0.32,max(linear.r,max(linear.g,linear.b)));
     }
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }
