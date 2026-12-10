@@ -39,7 +39,7 @@ public final class MediaSpectrumView extends View {
     private boolean permitted() {
         return getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
     }
-    void setAccent(int color) { accent=color; updateGradient(); invalidate(); }
+    void setAccent(int color) { if(accent==color) return; accent=color; updateGradient(); invalidate(); }
     private void updateGradient() {
         if(getHeight()==0) return;
         // Red base matches the dashboard, the album color is a small top accent.
@@ -90,6 +90,7 @@ public final class MediaSpectrumView extends View {
         invalidate();
     }
     void setPlayback(boolean active) {
+        if(playing==active&&(!requested||!active)) return;
         if(playing!=active) { playing=active; if(!active) unavailable=false; }
         sync();
     }

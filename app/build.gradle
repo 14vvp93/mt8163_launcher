@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 57
-        versionName '0.57.0-v61-warm-car-widget'
+        versionCode 58
+        versionName '0.58.0-v62-cleanup'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }
@@ -33,12 +33,18 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
         archive.withOutputStream { stream -> parts.each { part ->
             part.withInputStream { input -> stream << input }
         } }
+        // Hash while extracting, without loading the entire 3D model into heap memory.
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
         archive.withInputStream { input ->
             new java.util.zip.GZIPInputStream(input).withCloseable { unzip ->
-                output.withOutputStream { stream -> stream << unzip }
+                output.withOutputStream { stream ->
+                    def hashing = new java.security.DigestOutputStream(stream, digest)
+                    hashing << unzip
+                    hashing.flush()
+                }
             }
         }
-        def actual = java.security.MessageDigest.getInstance('SHA-256').digest(output.bytes).encodeHex().toString()
+        def actual = digest.digest().encodeHex().toString()
         if (actual != '5a4975992b9eb595e3f298db4e9457f52a94413055692a2be9a8783ef5951c2f') {
             output.delete()
             throw new GradleException('V8 Mazda GLB checksum mismatch')

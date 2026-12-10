@@ -76,6 +76,8 @@ final class TelemetryWidget {
     }
     private static void set(TextView view,String label,String value) {
         if(!value.contentEquals(view.getText())) view.setText(value);
-        view.setContentDescription(label+": "+value);
+        String description=label+": "+value;
+        if(!description.contentEquals(view.getContentDescription()==null?"":view.getContentDescription()))
+            view.setContentDescription(description);
     }
 }

@@ -349,11 +349,15 @@ public final class AppsActivity extends Activity {
             label.setText(app.label);
             label.setTextSize(TypedValue.COMPLEX_UNIT_PX,Math.max(11*density,Math.min(22*density,tileHeight*.145f)));
             ViewGroup.LayoutParams cell=tile.getLayoutParams();
-            cell.height=tileHeight;
-            tile.setLayoutParams(cell);
+            if(cell.height!=tileHeight) {
+                cell.height=tileHeight;
+                tile.setLayoutParams(cell);
+            }
             ViewGroup.LayoutParams image=icon.getLayoutParams();
-            image.width=image.height=iconSize;
-            icon.setLayoutParams(image);
+            if(image.width!=iconSize||image.height!=iconSize) {
+                image.width=image.height=iconSize;
+                icon.setLayoutParams(image);
+            }
             tile.setContentDescription(app.label);
             cache.bindIcon(app,icon);
             return tile;

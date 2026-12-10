@@ -61,9 +61,8 @@ final class DashboardStage {
         // scale mark. Clean just that patch, preserving adjacent marks and rim.
         // Sample the already cleaned dial so the overlapping feathered edges
         // cannot reintroduce fragments of the old numeral.
-        int[] clean=new int[W*H];
-        image.getPixels(clean,0,W,0,0,W,H);
-        restore(image,clean,982,107,1005,132,true);
+        image.getPixels(original,0,W,0,0,W,H);
+        restore(image,original,982,107,1005,132,true);
         Paint tick=new Paint(Paint.ANTI_ALIAS_FLAG);
         tick.setColor(0xffe5e5e8);
         tick.setStrokeWidth(1.6f);
@@ -121,7 +120,9 @@ final class DashboardStage {
     }
 
     static Bitmap create(Resources resources) {
-        Bitmap source=BitmapFactory.decodeResource(resources,R.drawable.dashboard);
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        Bitmap source=BitmapFactory.decodeResource(resources,R.drawable.dashboard,options);
         Bitmap result=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
         Canvas out=new Canvas(result);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);

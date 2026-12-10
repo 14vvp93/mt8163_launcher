@@ -22,7 +22,6 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.List;
-import java.util.Locale;
 
 /** Visible-only controller for the system media session; no audio playback of our own. */
 final class MediaWidget {
@@ -53,9 +52,12 @@ final class MediaWidget {
         @Override public void run() {
             if(!started) return;
             // A different player may begin playback without changing the session list.
-            if(controller==null||!playing(controller.getPlaybackState())) discover();
-            progress();
             PlaybackState current=controller==null?null:controller.getPlaybackState();
+            if(!playing(current)) {
+                discover();
+                current=controller==null?null:controller.getPlaybackState();
+            }
+            progress(current);
             spectrum.setPlayback(current!=null&&current.getState()==PlaybackState.STATE_PLAYING);
             handler.postDelayed(this,1000);
         }
@@ -124,8 +126,8 @@ final class MediaWidget {
             try { select(manager.getActiveSessions(listener)); return; }
             catch(SecurityException ignored) {}
         }
-        attach(null);
-        refresh();
+        if(controller!=null) attach(null);
+        else refresh();
     }
 
     private void select(List<MediaController> list) {
@@ -136,8 +138,10 @@ final class MediaWidget {
             if(playing(item.getPlaybackState())) { best=item; break; }
             if(controller!=null&&item.getSessionToken().equals(controller.getSessionToken())) best=item;
         }
-        if(controller==null||best==null||!controller.getSessionToken().equals(best.getSessionToken())) attach(best);
-        else if(!registered) refresh();
+        boolean changed=controller==null?best!=null:
+                best==null||!controller.getSessionToken().equals(best.getSessionToken());
+        if(changed) attach(best);
+        else if(!registered||controller==null) refresh();
     }
 
     private void attach(MediaController nextController) {
@@ -168,8 +172,8 @@ final class MediaWidget {
         PlaybackState state=controller==null?null:controller.getPlaybackState();
         boolean access=allowed();
         duration=data==null?0:Math.max(0,data.getLong(MediaMetadata.METADATA_KEY_DURATION));
-        title.setText(data==null?(controller==null?"Музика не відтворюється":"Медіаплеєр"):value(data,MediaMetadata.METADATA_KEY_TITLE,"Без назви"));
-        artist.setText(!access?"Дозвольте доступ до медіасесій":data==null?"Торкніться обкладинки":value(data,MediaMetadata.METADATA_KEY_ARTIST,"Невідомий виконавець"));
+        text(title,data==null?(controller==null?"Музика не відтворюється":"Медіаплеєр"):value(data,MediaMetadata.METADATA_KEY_TITLE,"Без назви"));
+        text(artist,!access?"Дозвольте доступ до медіасесій":data==null?"Торкніться обкладинки":value(data,MediaMetadata.METADATA_KEY_ARTIST,"Невідомий виконавець"));
         updateCover(data);
         spectrum.setPlayback(state!=null&&state.getState()==PlaybackState.STATE_PLAYING);
         play.setImageResource(playing(state)?R.drawable.media_pause:R.drawable.media_play);
@@ -178,7 +182,7 @@ final class MediaWidget {
         enable(next,supports(PlaybackState.ACTION_SKIP_TO_NEXT));
         enable(play,supports(PlaybackState.ACTION_PLAY_PAUSE|(playing(state)?PlaybackState.ACTION_PAUSE:PlaybackState.ACTION_PLAY)));
         seek.setEnabled(duration>0&&supports(PlaybackState.ACTION_SEEK_TO));
-        progress();
+        progress(state);
     }
 
     private void updateCover(MediaMetadata data) {
@@ -232,20 +236,25 @@ final class MediaWidget {
     }
     private static void enable(View v,boolean enabled) { v.setEnabled(enabled);v.setAlpha(enabled?1f:.38f); }
 
-    private void progress() {
+    private void progress(PlaybackState s) {
         if(dragging) return;
-        PlaybackState s=controller==null?null:controller.getPlaybackState();
         long position=s==null?0:Math.max(0,s.getPosition());
         if(s!=null&&s.getState()==PlaybackState.STATE_PLAYING&&s.getLastPositionUpdateTime()>0)
             position+=Math.max(0,(long)((SystemClock.elapsedRealtime()-s.getLastPositionUpdateTime())*s.getPlaybackSpeed()));
         if(duration>0) position=Math.min(position,duration);
-        seek.setProgress(duration>0?(int)(1000.0*position/duration):0);
-        time.setText(format(position));
-        total.setText(duration>0?format(duration):"--:--");
+        int progress=duration>0?(int)(1000.0*position/duration):0;
+        if(seek.getProgress()!=progress) seek.setProgress(progress);
+        text(time,format(position));
+        text(total,duration>0?format(duration):"--:--");
     }
     private static String format(long ms) {
         long sec=ms/1000;
-        return String.format(Locale.ROOT,"%d:%02d",sec/60,sec%60);
+        long seconds=sec%60;
+        return (sec/60)+":"+(seconds<10?"0":"")+seconds;
+    }
+
+    private static void text(TextView view,String value) {
+        if(!value.contentEquals(view.getText())) view.setText(value);
     }
 
     private void command(int action) {
