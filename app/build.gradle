@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 56
-        versionName '0.56.0-v60-gps-speedometer'
+        versionCode 57
+        versionName '0.57.0-v61-warm-car-widget'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

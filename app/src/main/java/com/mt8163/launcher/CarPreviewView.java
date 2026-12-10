@@ -41,7 +41,10 @@ public final class CarPreviewView extends GLSurfaceView {
     private static final CarState SHARED_STATE = new CarState();
     static CarState sharedState() { return SHARED_STATE; }
     private volatile boolean homeMode;
-    private final Runnable nextFrame=this::requestRender;
+    private volatile boolean widgetActive=true,renderResumed=true;
+    private final Runnable nextFrame=() -> {
+        if(widgetActive&&renderResumed) requestRender();
+    };
     private volatile int frameInterval=33;
     private static final long RETURN_DELAY=2500L, RETURN_DURATION=850L;
     private long returnStart;
@@ -68,15 +71,31 @@ public final class CarPreviewView extends GLSurfaceView {
     }
     private void scheduleReturn() {
         cancelReturn();
-        if(homeMode&&Math.abs(CarState.homeDelta(SHARED_STATE.getYaw()))>=.05f)
+        if(homeMode&&widgetActive&&renderResumed&&Math.abs(CarState.homeDelta(SHARED_STATE.getYaw()))>=.05f)
             postDelayed(beginReturn,RETURN_DELAY);
     }
+    // Visibility changes within the home screen must not pause EGL or reload the GLB.
+    void setWidgetActive(boolean active) {
+        if(widgetActive==active) return;
+        widgetActive=active;
+        if(active) {
+            scheduleReturn();
+            if(renderResumed) requestRender();
+        } else {
+            cancelReturn();
+            removeCallbacks(nextFrame);
+            homeHoldEligible=false; homeRotationUnlocked=false; dragging=false;
+        }
+    }
+
     @Override public void onResume() {
+        renderResumed=true;
         super.onResume();
         scheduleReturn();
     }
 
     @Override public void onPause() {
+        renderResumed=false;
         cancelReturn();
         homeHoldEligible=false; homeRotationUnlocked=false; dragging=false;
         removeCallbacks(nextFrame);
@@ -92,7 +111,7 @@ public final class CarPreviewView extends GLSurfaceView {
         scene = new Scene(context.getApplicationContext());
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
-        // Only the visible screen needs a GL context on the MT8163.
+        // Release EGL on real Activity pause; widget switches do not pause it.
         setPreserveEGLContextOnPause(false);
     }
 
@@ -923,6 +942,10 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
             wasMoving=moving;
             removeCallbacks(nextFrame);
+            if(!widgetActive||!renderResumed) {
+                previousContinuous=false;
+                return;
+            }
             long end=SystemClock.elapsedRealtime();
             boolean continuous=moving||speed>0;
             if(continuous) {

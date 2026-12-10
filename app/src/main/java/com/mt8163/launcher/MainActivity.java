@@ -97,7 +97,6 @@ public final class MainActivity extends Activity {
         mediaSeek=findViewById(R.id.media_seek);
         media=new MediaWidget(this,mediaPanel);
         mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
-        if(mediaMode) { car.onPause(); car.setVisibility(View.GONE); }
         updateCentre();
         ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
         screen.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -309,7 +308,7 @@ public final class MainActivity extends Activity {
         final View incoming=mediaMode?car:mediaPanel;
         getPreferences(MODE_PRIVATE).edit().putBoolean("media_mode",targetMediaMode).apply();
         centreAnimation=ValueAnimator.ofFloat(0f,1f);
-        centreAnimation.setDuration(320);
+        centreAnimation.setDuration(240);
         centreAnimation.setInterpolator(new LinearInterpolator());
         centreAnimation.addUpdateListener(animation -> {
             float t=(float)animation.getAnimatedValue();
@@ -373,19 +372,25 @@ public final class MainActivity extends Activity {
     }
 
     private void updateCentre() {
+        // Keep the EGL context and its uploaded meshes/textures between widgets.
+        // GONE releases the window surface, not the active GL context.
+        // The GL thread waits without rendering until the surface returns.
         if(mediaMode) {
-            if(glRunning) { car.onPause(); glRunning=false; }
+            car.setWidgetActive(false);
             car.setVisibility(View.GONE);
             mediaPanel.setVisibility(View.VISIBLE);
             if(resumed) media.start();
         } else {
             media.stop();
             mediaPanel.setVisibility(View.GONE);
+            car.setWidgetActive(true);
             car.setVisibility(View.VISIBLE);
-            if(resumed&&!glRunning) {
-                car.onResume(); glRunning=true; car.requestRender();
-            }
         }
+        // Pause/resume GL only with the actual Activity lifecycle.
+        if(resumed&&!glRunning) {
+            car.onResume(); glRunning=true;
+        }
+        if(resumed&&!mediaMode) car.requestRender();
     }
 
     // Synthetic DEMO readings only. Keep the future real-data setters separate.
