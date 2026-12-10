@@ -201,7 +201,7 @@ final class MediaWidget {
         accent=cover==null?0xfff52c45:coverAccent(cover);
         GradientDrawable rim=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xff858a94,0xff24252c,0xff3b1420});
-        rim.setCornerRadius(10*activity.getResources().getDisplayMetrics().density);
+        rim.setCornerRadius(12*activity.getResources().getDisplayMetrics().density);
         int subtle=Color.rgb((Color.red(accent)+170)/2,(Color.green(accent)+110)/2,(Color.blue(accent)+120)/2);
         rim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),subtle);
         coverFrame.setBackground(rim);

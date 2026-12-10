@@ -6,7 +6,9 @@
         android:layout_marginLeft="30dp" android:layout_marginTop="32dp"
         android:background="@drawable/media_cover" android:padding="3dp">
         <ImageView android:id="@+id/media_art" android:layout_width="match_parent"
-            android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Обкладинка"/>
+            android:layout_height="match_parent" android:scaleType="centerCrop"
+            android:background="@drawable/media_art_clip" android:clipToOutline="true"
+            android:contentDescription="Обкладинка"/>
         <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_placeholder" android:layout_width="match_parent"
             android:layout_height="match_parent" android:gravity="center" android:text="♫"
             android:textColor="#E4E7EC" android:textSize="62dp"/>
@@ -25,18 +27,26 @@
         android:layout_width="268dp" android:layout_height="36dp"
         android:layout_marginLeft="198dp" android:layout_marginTop="80dp"
         android:clickable="true" android:focusable="true"/>
-    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_time" android:layout_width="42dp" android:layout_height="26dp"
+    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_time" android:layout_width="58dp" android:layout_height="26dp"
         android:layout_marginLeft="198dp" android:layout_marginTop="116dp" android:gravity="left|center_vertical" android:fontFeatureSettings="tnum"
-        android:includeFontPadding="false" android:textColor="#DFE1E8" android:textSize="15dp"/>
-    <SeekBar android:id="@+id/media_seek" android:layout_width="186dp" android:layout_height="26dp"
-        android:layout_marginLeft="239dp" android:layout_marginTop="116dp"
+        android:includeFontPadding="false" android:maxLines="1"
+        android:paddingLeft="3dp" android:paddingRight="3dp"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9dp"
+        android:autoSizeMaxTextSize="15dp" android:autoSizeStepGranularity="1dp"
+        android:textColor="#DFE1E8" android:textSize="15dp"/>
+    <SeekBar android:id="@+id/media_seek" android:layout_width="152dp" android:layout_height="26dp"
+        android:layout_marginLeft="256dp" android:layout_marginTop="116dp"
         android:paddingLeft="7dp" android:paddingRight="7dp"
         android:progressDrawable="@drawable/media_glass_seek" android:thumb="@drawable/media_glass_thumb"
         android:minHeight="4dp" android:maxHeight="4dp" android:splitTrack="false"
         android:contentDescription="Позиція відтворення"/>
-    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_total" android:layout_width="42dp" android:layout_height="26dp"
-        android:layout_marginLeft="424dp" android:layout_marginTop="116dp" android:gravity="right|center_vertical" android:fontFeatureSettings="tnum"
-        android:includeFontPadding="false" android:textColor="#DFE1E8" android:textSize="15dp"/>
+    <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/media_total" android:layout_width="58dp" android:layout_height="26dp"
+        android:layout_marginLeft="408dp" android:layout_marginTop="116dp" android:gravity="right|center_vertical" android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false" android:maxLines="1"
+        android:paddingLeft="3dp" android:paddingRight="3dp"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9dp"
+        android:autoSizeMaxTextSize="15dp" android:autoSizeStepGranularity="1dp"
+        android:textColor="#DFE1E8" android:textSize="15dp"/>
     <LinearLayout android:layout_width="268dp" android:layout_height="60dp"
         android:layout_marginLeft="198dp" android:layout_marginTop="142dp"
         android:gravity="center" android:orientation="horizontal">
