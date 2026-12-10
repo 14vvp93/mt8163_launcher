@@ -83,30 +83,48 @@ final class CabinDetails {
         }
     }
 
-    // Seal the engine-side opening behind the original dashboard. X points
-    // forward; the measured cabin-facing dashboard lies around X=.52-.67.
-    // Keep the new surfaces forward of that face, inside the body, and
-    // attach them to BODY rather than to the rotating doors.
-    private static void footwellClosure(Batch trim,Batch dark) {
-        // Firewall slopes forward towards the floor, out of the pedal space.
-        dark.quad(p(.94f,.29f,-.69f),p(.94f,.29f,.69f),
-                  p(.74f,.86f,.69f),p(.74f,.86f,-.69f));
-        // Close the top edge beneath the original dashboard.
-        dark.quad(p(.74f,.86f,-.69f),p(.74f,.86f,.69f),
-                  p(.87f,.91f,.64f),p(.87f,.91f,-.64f));
-        for(int s:new int[]{-1,1}) {
-            float z=s*.69f,inner=s*.61f;
-            // Inboard dash end cap: tapered to follow the A-pillar.
-            trim.quad(p(.60f,.62f,z),p(.84f,.62f,z),
-                      p(.78f,.87f,inner),p(.58f,.87f,inner));
-            // Narrow return towards the firewall, not into the door opening.
-            trim.quad(p(.84f,.62f,z),p(.92f,.35f,z),
-                      p(.94f,.29f,inner),p(.74f,.86f,inner));
-            // Lower kick panel closes the sightline into the fender.
-            dark.quad(p(.70f,.32f,z),p(.92f,.35f,z),
-                      p(.84f,.62f,z),p(.60f,.62f,z));
-            dark.quad(p(.70f,.32f,z),p(.94f,.29f,inner),
-                      p(.92f,.35f,z),p(.70f,.32f,inner));
+    // Measured on the original V8 GLB: the central dashboard is already
+    // closed (X=.53-.80 at Y=.30-.90 for |Z|<=.45). Only the outboard
+    // recesses need a backing. Keep it forward of the original dashboard,
+    // below the upper trim, and inside the door hinge line.
+    private static void footwellClosure(Batch dark) {
+        final float[] ys={.30f,.46f,.62f,.78f,.90f};
+        final float[] in={.84f,.79f,.68f,.60f,.65f};
+        final float[] out={.91f,.87f,.82f,.76f,.77f};
+        for(int side:new int[]{-1,1}) {
+            float[][][] liner=new float[ys.length][3][];
+            for(int j=0;j<ys.length;j++) {
+                float outer=j==ys.length-1?.60f:.65f;
+                liner[j][0]=p(in[j],ys[j],side*.46f);
+                liner[j][1]=p((in[j]+out[j])*.5f,ys[j],side*.56f);
+                liner[j][2]=p(out[j],ys[j],side*outer);
+            }
+            for(int j=0;j<ys.length-1;j++) for(int k=0;k<2;k++)
+                dark.quad(liner[j][k],liner[j+1][k],
+                          liner[j+1][k+1],liner[j][k+1]);
+            // Low inboard return, entirely ahead of the cabin opening.
+            dark.quad(liner[0][2],liner[1][2],
+                      p(.96f,.46f,side*.60f),p(.96f,.30f,side*.60f));
+            dark.quad(liner[1][2],liner[2][2],
+                      p(.92f,.62f,side*.60f),p(.96f,.46f,side*.60f));
+        }
+    }
+
+    // A manual Mazda has three pedals. The original dashboard surface
+    // slopes from X=.77 at Y=.40 to X=.64 at Y=.60. Keep these pads behind
+    // that surface, in the measured left front footwell, not on the wheel.
+    private static void pedals(Batch dark,Batch trim) {
+        for(int i=0;i<3;i++) {
+            float z=-.46f+i*.105f;
+            float y=i==2?.395f:.445f;
+            float x=i==2?.705f:.680f;
+            float h=i==2?.105f:.072f;
+            float w=i==2?.044f:.065f;
+            box(dark,x+.026f,y+.025f,z,.042f,.105f,.020f,.005f);
+            box(trim,x,y,z,.022f,h,w,.008f);
+            // Thin rubber treads, inset from each edge of the pad.
+            for(int k=-1;k<=1;k++)
+                box(dark,x-.012f,y+k*h*.23f,z,.007f,.009f,w*.82f,.002f);
         }
     }
 
@@ -118,7 +136,8 @@ final class CabinDetails {
         Batch red=new Batch("CABIN_buckle",.44f,.018f,.022f,0,.55f);
 
         // Original dashboard, vents, instruments and steering wheel stay untouched.
-        footwellClosure(trim,dark);
+        footwellClosure(dark);
+        pedals(dark,trim);
         // Centre tunnel, shift boot/lever, handbrake and cup holders.
         box(trim,.045f,.352f,0,.78f,.15f,.165f,.035f);
         box(dark,.215f,.435f,0,.15f,.035f,.125f,.014f);

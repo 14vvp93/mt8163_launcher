@@ -235,6 +235,7 @@ public final class CarPreviewView extends GLSurfaceView {
             bodyPaint = "carpaint".equalsIgnoreCase(materialName);
             cabin = "interior".equalsIgnoreCase(materialName)?1f:
                     materialName.contains("woven insert")||materialName.equals("Cargo carpet")?2f:
+                    materialName.equals("Door card - charcoal grain")?4f:
                     materialName.startsWith("Door card")||materialName.startsWith("Cargo ")||materialName.startsWith("CABIN_")?3f:0f;
             windowGlass = "windowglass".equalsIgnoreCase(materialName);
             lampLens="clearglass".equalsIgnoreCase(materialName)
