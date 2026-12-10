@@ -35,6 +35,17 @@ vec3 studio(vec2 uv,float rough) {
     return mix(linear,vec3(dot(linear,vec3(0.2126,0.7152,0.0722))),0.18)*1.18;
 }
 
+// Long, narrow studio softboxes reflected by the curved metal and glass.
+// Directional (not screen-space): they follow the surface normals as the car rotates.
+// Two smooth masks, no additional textures or per-pixel loops.
+float glossStrips(vec3 ray) {
+    float mainStrip=(1.0-smoothstep(0.018,0.075,abs(ray.y-0.43-0.09*ray.x)))
+                   *smoothstep(-0.22,0.58,ray.z);
+    float sideStrip=(1.0-smoothstep(0.012,0.052,abs(ray.y-0.18+0.06*ray.x)))
+                   *smoothstep(0.05,0.75,abs(ray.x));
+    return max(mainStrip,sideStrip*0.70);
+}
+
 // The actual stage ring lies on the ground, not on the roof or the windows.
 // Use a reflected ray/plane intersection, plus one subdued distant horizon.
 vec3 neonReflection(vec3 pos,vec3 n,vec3 ray,float edge,float glass) {
@@ -225,27 +236,34 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        // Dark metallic paint: the broad grey studio background must not
-        // behave like a second, white layer over the base color.
-        // Retain only the bright parts as coat highlights and tint the
-        // metallic reflection by the selected paint, including custom colors.
-        float glossRough=mix(uRough*0.55,uCoat.y,0.35);
-        vec3 env=studio(studioUv(reflected),glossRough)/1.18;
-        float light=smoothstep(0.62,0.86,max(env.r,max(env.g,env.b)));
-        vec3 base=c.rgb*(0.08+0.83*nk+0.16*nf)*(1.0-0.40*uMetal);
-        vec3 metallic=c.rgb*env*(0.10+0.62*light)*(0.55+0.45*edge);
-        float panel=pow(max(dot(n,normalize(key+v)),0.0),112.0);
-        float rim=pow(max(dot(n,normalize(fill+v)),0.0),144.0);
-        float coatF=0.04+0.26*edge;
-        float coat=uCoat.x*coatF*light*0.60;
-        linear=base+metallic+vec3(0.95,0.96,1.0)*(0.035*panel+0.020*rim+coat);
-    } else if(uWindowGlass>0.5) {
-        vec3 env=studio(studioUv(reflected),0.09)/1.18;
+        // Dark metallic base under a clear, glossy coat. The low-frequency
+        // grey studio background is rejected instead of added over the paint.
+        vec3 env=studio(studioUv(reflected),uCoat.y)/1.18;
         float lum=dot(env,vec3(0.2126,0.7152,0.0722));
-        env=mix(env,vec3(lum),0.48);
-        float fresnel=0.04+0.96*edge;
-        float glint=pow(max(dot(n,normalize(key+v)),0.0),72.0);
-        linear=c.rgb*0.55+env*(0.055+0.22*fresnel)+vec3(0.16)*glint;
+        float softbox=smoothstep(0.40,0.74,lum);
+        softbox*=softbox*(1.0-smoothstep(0.72,0.98,reflected.y));
+        float strip=glossStrips(reflected);
+        // Diffuse shading supplies shape and dark panel gaps, not a grey veil.
+        vec3 base=c.rgb*(0.065+0.43*nk+0.22*nk*nk+0.12*nf)
+                         *(1.0-0.35*uMetal);
+        vec3 metalReflection=c.rgb*(0.28*softbox+0.72*strip)
+                                      *(0.38+0.62*uMetal);
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),72.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),104.0);
+        float fresnel=0.22+0.78*edge;
+        float coat=uCoat.x*(0.028*softbox*fresnel
+                   +strip*(0.11+0.23*fresnel)+0.23*panel+0.12*rim);
+        linear=base+metalReflection+vec3(0.94,0.97,1.0)*coat;
+    } else if(uWindowGlass>0.5) {
+        // Clear tinted glazing, not a translucent grey sheet. Reflections
+        // remain localized on the glass and the cabin is visible through it.
+        vec3 env=studio(studioUv(reflected),0.035)/1.18;
+        float lum=dot(env,vec3(0.2126,0.7152,0.0722));
+        float light=smoothstep(0.50,0.78,lum);
+        float glint=pow(max(dot(n,normalize(key+v)),0.0),96.0);
+        float strip=glossStrips(reflected);
+        linear=c.rgb*0.42+vec3(0.87,0.93,1.0)*
+            (0.022*light*(0.30+0.70*edge)+0.09*strip+0.10*glint);
     } else {
         float diffuse=0.12+1.10*nk+0.18*nf;
         linear=c.rgb*diffuse*(1.0-uMetal*0.60);
@@ -326,11 +344,10 @@ void main() {
     }
     float alpha = c.a < 0.999 ? min(1.0, c.a + (1.0 - c.a) * edge * 0.18) : c.a;
     if (uWindowGlass > 0.5) {
-        // Fresnel increases opacity only at grazing angles. A modest
-        // reflected highlight is allowed without making the glass a red film.
-        alpha=c.a+(1.0-c.a)*edge*0.34;
-        alpha+=(1.0-alpha)*0.10*smoothstep(0.02,0.25,max(city.r,max(city.g,city.b)));
-        alpha+=(1.0-alpha)*0.08*smoothstep(0.04,0.32,neon.r);
+        // Clear at normal incidence; only grazing angles and actual
+        // reflected highlights increase opacity.
+        alpha=c.a+(1.0-c.a)*edge*0.30;
+        alpha+=(1.0-alpha)*0.13*smoothstep(0.10,0.42,max(displayColor.r,max(displayColor.g,displayColor.b)));
     }
     gl_FragColor = vec4(clamp(displayColor, 0.0, 1.0), alpha);
 }

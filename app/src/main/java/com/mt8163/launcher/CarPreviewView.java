@@ -248,7 +248,7 @@ public final class CarPreviewView extends GLSurfaceView {
             if(bodyPaint && paint != null) p = paint;
             JSONArray c=p.optJSONArray("baseColorFactor");
             color="redglass".equalsIgnoreCase(materialName)?new float[]{.45f,.012f,.018f,.34f}:
-                    lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.030f,.035f,.034f,.38f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
+                    lampLens?new float[]{.72f,.78f,.84f,.13f}:windowGlass?new float[]{.007f,.009f,.012f,.22f}:tyre?new float[]{.024f,.025f,.027f,1}:c==null?new float[]{1,1,1,1}:vec(c,4);
             // Dark moulded plastic; retain only genuine metal handles/latches and red buckles.
             if(materialName.startsWith("Door card")&&!materialName.contains("satin")
                     ||materialName.equals("Cargo moulded liner")||materialName.equals("Cargo threshold rubber")) {
