@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private View speedNeedle, rpmNeedle;
     private CarPreviewView car;
     private MediaWidget media;
+    private TelemetryWidget telemetry;
     private View mediaPanel;
     private TextView centreSwitch;
     private boolean mediaMode, resumed, glRunning;
@@ -60,6 +61,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
         TileArt.installDesktop(this);
+        telemetry=new TelemetryWidget(this);
         FrameLayout screen = findViewById(R.id.screen);
         View design = findViewById(R.id.design);
         car=findViewById(R.id.car_demo);
