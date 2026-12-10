@@ -115,9 +115,9 @@ public final class CarPreviewView extends GLSurfaceView {
         setPreserveEGLContextOnPause(false);
     }
 
-    /** Prefer 2x MSAA on mobile; preserve a non-MSAA fallback for MT8163. */
+    /** Prefer hardware 4x MSAA, fall back to 2x or no MSAA on MT8163. */
     private static EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
-        for (int samples : new int[]{2,0}) {
+        for (int samples : new int[]{4,2,0}) {
             for (int depth : new int[]{24,16}) {
                 int[] spec = {EGL10.EGL_RED_SIZE,8,EGL10.EGL_GREEN_SIZE,8,
                         EGL10.EGL_BLUE_SIZE,8,EGL10.EGL_ALPHA_SIZE,8,EGL10.EGL_DEPTH_SIZE,depth,

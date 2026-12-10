@@ -248,20 +248,19 @@ void main() {
             linear=linear*(1.0-0.43*recess)*flutes+vec3(0.34,0.39,0.44)*bezel;
         }
     } else if(uBodyPaint>0.5) {
-        // Reference graphite: dark colored base and a clear glossy coat.
-        // The broad reflection is tinted by the pigment; only narrow light
-        // sources contribute an untinted specular highlight.
-        float feather=0.024+uCoat.y*0.7+uRough*0.12;
+        // Galaxy Gray Mica: neutral grey metallic pigment, restrained clearcoat.
+        // Only localized light sources reflect in the coat, never a grey veil.
+        float feather=0.035+uCoat.y*0.65+uRough*0.12;
         float strip=glossStrips(reflected,feather);
         float metal=clamp(uMetal,0.0,1.0);
         float fresnel=0.04+0.96*edge;
         float sky=smoothstep(0.10,0.85,reflected.y);
-        vec3 base=c.rgb*(0.035+0.38*nk*nk+0.09*nf)*(1.0-0.28*metal);
-        vec3 metallic=c.rgb*(sky*(0.16+0.30*metal)+strip*(0.45+0.90*metal));
-        float panel=pow(max(dot(n,normalize(key+v)),0.0),96.0);
-        float rim=pow(max(dot(n,normalize(fill+v)),0.0),128.0);
-        float coat=uCoat.x*(strip*(0.16+0.40*fresnel)+0.30*panel+0.18*rim);
-        linear=base+metallic+vec3(0.88,0.94,1.0)*coat;
+        vec3 base=c.rgb*(0.055+0.42*nk*nk+0.10*nf)*(1.0-0.28*metal);
+        vec3 metallic=c.rgb*(sky*(0.12+0.22*metal)+strip*(0.20+0.42*metal));
+        float panel=pow(max(dot(n,normalize(key+v)),0.0),80.0);
+        float rim=pow(max(dot(n,normalize(fill+v)),0.0),104.0);
+        float coat=uCoat.x*(strip*(0.075+0.18*fresnel)+0.13*panel+0.075*rim);
+        linear=base+metallic+vec3(0.96,0.97,0.98)*coat;
     } else if(uWindowGlass>0.5) {
         // Transparent dark glass; only real reflected light adds brightness.
         float strip=glossStrips(reflected,0.055);
