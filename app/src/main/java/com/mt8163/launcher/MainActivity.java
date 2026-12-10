@@ -1,6 +1,9 @@
 package com.mt8163.launcher;
 
 import android.app.Activity;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
@@ -10,6 +13,9 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -28,7 +34,14 @@ public final class MainActivity extends Activity {
     private CarPreviewView car;
     private MediaWidget media;
     private TelemetryWidget telemetry;
-    private View mediaPanel;
+    private View mediaPanel,design,mediaSeek;
+    private ValueAnimator centreAnimation;
+    private boolean targetMediaMode;
+    private boolean centreGesture,centreSwiping,centreBlocked;
+    private float centreDownX,centreDownY;
+    private long centreDownTime;
+    private int touchSlop;
+    private final int[] touchLocation=new int[2];
     private TextView centreSwitch;
     private boolean mediaMode, resumed, glRunning;
     private TextView clock, date, speed, rpm;
@@ -69,18 +82,16 @@ public final class MainActivity extends Activity {
         TileArt.installDesktop(this);
         telemetry=new TelemetryWidget(this);
         FrameLayout screen = findViewById(R.id.screen);
-        View design = findViewById(R.id.design);
+        design = findViewById(R.id.design);
+        touchSlop=ViewConfiguration.get(this).getScaledTouchSlop();
         car=findViewById(R.id.car_demo);
         car.setHomeMode();
         mediaPanel=findViewById(R.id.media_panel);
+        mediaSeek=findViewById(R.id.media_seek);
         centreSwitch=findViewById(R.id.centre_switch);
         media=new MediaWidget(this,mediaPanel);
         mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
-        centreSwitch.setOnClickListener(v -> {
-            mediaMode=!mediaMode;
-            getPreferences(MODE_PRIVATE).edit().putBoolean("media_mode",mediaMode).apply();
-            updateCentre();
-        });
+        centreSwitch.setOnClickListener(v -> switchCentre(mediaMode?1:-1));
         if(mediaMode) { car.onPause(); car.setVisibility(View.GONE); }
         updateCentre();
         ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
@@ -127,6 +138,161 @@ public final class MainActivity extends Activity {
         immersive();
         // Warm once in the worker after the home layout has been created.
         AppMenuCache.get(this).warm();
+    }
+
+    // Route horizontal gestures only in the central widget viewport.
+    // A seek-bar gesture and a deliberately unlocked car drag belong to the child.
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        switch(event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                centreGesture=insideCentre(event);
+                centreSwiping=false;
+                centreBlocked=centreGesture&&centreAnimation!=null;
+                if(centreBlocked) return true;
+                if(centreGesture&&mediaMode&&insideSeek(event)) centreGesture=false;
+                centreDownX=event.getRawX();
+                centreDownY=event.getRawY();
+                centreDownTime=event.getEventTime();
+                return super.dispatchTouchEvent(event)||centreGesture;
+            case MotionEvent.ACTION_MOVE:
+                if(centreBlocked) return true;
+                if(centreGesture) {
+                    if(!centreSwiping&&!mediaMode&&car.canRotateHome(event.getEventTime())) {
+                        centreGesture=false;
+                        break;
+                    }
+                    float dx=event.getRawX()-centreDownX,dy=event.getRawY()-centreDownY;
+                    if(!centreSwiping&&Math.abs(dx)>touchSlop&&Math.abs(dx)>Math.abs(dy)*1.2f) {
+                        cancelChildTouch(event);
+                        centreSwiping=true;
+                    }
+                    if(centreSwiping) return true;
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if(centreGesture||centreBlocked) {
+                    if(!centreSwiping&&!centreBlocked) cancelChildTouch(event);
+                    centreGesture=false; centreSwiping=false; centreBlocked=true;
+                    return true;
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                if(centreBlocked||centreSwiping) {
+                    if(centreSwiping) {
+                        float dx=event.getRawX()-centreDownX,dy=event.getRawY()-centreDownY;
+                        float density=getResources().getDisplayMetrics().density;
+                        float unit=design.getScaleX()*density;
+                        long duration=Math.max(1,event.getEventTime()-centreDownTime);
+                        boolean enough=Math.abs(dx)>=70*unit||
+                                (Math.abs(dx)>=30*unit&&Math.abs(dx)/duration>.45f*density);
+                        if(enough&&Math.abs(dx)>Math.abs(dy)*1.2f) switchCentre(dx<0?-1:1);
+                    }
+                    centreGesture=false; centreSwiping=false; centreBlocked=false;
+                    return true;
+                }
+                boolean wasCentre=centreGesture;
+                centreGesture=false;
+                return super.dispatchTouchEvent(event)||wasCentre;
+            case MotionEvent.ACTION_CANCEL:
+                boolean consumed=centreBlocked||centreSwiping;
+                centreGesture=false; centreSwiping=false; centreBlocked=false;
+                if(consumed) return true;
+                break;
+        }
+        return super.dispatchTouchEvent(event)||centreGesture;
+    }
+
+    private boolean insideCentre(MotionEvent event) {
+        if(design==null||design.getScaleX()<=0f||design.getWidth()==0) return false;
+        design.getLocationOnScreen(touchLocation);
+        float unit=getResources().getDisplayMetrics().density*design.getScaleX();
+        float x=(event.getRawX()-touchLocation[0])/unit;
+        float y=(event.getRawY()-touchLocation[1])/unit;
+        return x>=350f&&x<=930f&&y>=146f&&y<=414f;
+    }
+
+    private boolean insideSeek(MotionEvent event) {
+        mediaSeek.getLocationOnScreen(touchLocation);
+        float scale=design.getScaleX();
+        float x=event.getRawX()-touchLocation[0],y=event.getRawY()-touchLocation[1];
+        return x>=0&&x<=mediaSeek.getWidth()*scale&&y>=0&&y<=mediaSeek.getHeight()*scale;
+    }
+
+    private void cancelChildTouch(MotionEvent event) {
+        MotionEvent cancel=MotionEvent.obtain(event);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(cancel);
+        cancel.recycle();
+    }
+
+    private void switchCentre(final int direction) {
+        if(!resumed||centreAnimation!=null) return;
+        targetMediaMode=!mediaMode;
+        final View outgoing=mediaMode?mediaPanel:car;
+        final View incoming=mediaMode?car:mediaPanel;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("media_mode",targetMediaMode).apply();
+        centreAnimation=ValueAnimator.ofFloat(0f,1f);
+        centreAnimation.setDuration(320);
+        centreAnimation.setInterpolator(new LinearInterpolator());
+        centreAnimation.addUpdateListener(animation -> {
+            float t=(float)animation.getAnimatedValue();
+            if(t<.5f) {
+                pose(outgoing,direction,ease(t*2f));
+            } else {
+                float remaining=1f-ease(t*2f-1f);
+                if(mediaMode!=targetMediaMode) {
+                    pose(incoming,-direction,1f);
+                    mediaMode=targetMediaMode;
+                    updateCentre();
+                    resetPose(outgoing);
+                }
+                pose(incoming,-direction,remaining);
+            }
+        });
+        centreAnimation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                centreAnimation=null;
+                finishCentreTransition();
+            }
+        });
+        centreAnimation.start();
+    }
+
+    private static float ease(float value) { return value*value*(3f-2f*value); }
+
+    private void pose(View widget,int direction,float amount) {
+        // SurfaceView on Android 9 follows translation/scale but not reliable alpha.
+        // Shrink its surface enough that even the shifted bounds stay within the centre.
+        boolean gl=widget==car;
+        float unit=gl?car.getWidth()/580f:getResources().getDisplayMetrics().density;
+        widget.setTranslationX(direction*24f*unit*amount);
+        float scale=1f-(gl?.10f:.06f)*amount;
+        widget.setScaleX(scale);
+        widget.setScaleY(scale);
+        if(!gl) widget.setAlpha(1f-amount);
+    }
+
+    private void resetPose(View widget) {
+        widget.setTranslationX(0f);
+        widget.setScaleX(1f);
+        widget.setScaleY(1f);
+        if(widget!=car) widget.setAlpha(1f);
+    }
+
+    private void finishCentreTransition() {
+        resetPose(car); resetPose(mediaPanel);
+        if(mediaMode!=targetMediaMode) {
+            mediaMode=targetMediaMode;
+            updateCentre();
+        }
+    }
+
+    private void cancelCentreTransition() {
+        if(centreAnimation==null) return;
+        centreAnimation.removeAllListeners();
+        centreAnimation.cancel();
+        centreAnimation=null;
+        finishCentreTransition();
     }
 
     private void updateCentre() {
@@ -224,6 +390,8 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(demoTick);
         lastDemoTick=0;
         resumed=false;
+        cancelCentreTransition();
+        centreGesture=false; centreSwiping=false; centreBlocked=false;
         media.stop();
         if(glRunning) { car.onPause(); glRunning=false; }
         super.onPause();

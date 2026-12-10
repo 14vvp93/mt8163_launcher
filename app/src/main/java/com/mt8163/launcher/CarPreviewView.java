@@ -35,6 +35,9 @@ public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX, downX, downY;
     private boolean dragging;
+    private static final long HOME_ROTATE_HOLD=2000L;
+    private long homeDownTime;
+    private boolean homeHoldEligible,homeMoved,homeRotationUnlocked;
     private static final CarState SHARED_STATE = new CarState();
     static CarState sharedState() { return SHARED_STATE; }
     private volatile boolean homeMode;
@@ -75,6 +78,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     @Override public void onPause() {
         cancelReturn();
+        homeHoldEligible=false; homeRotationUnlocked=false; dragging=false;
         removeCallbacks(nextFrame);
         super.onPause();
         removeCallbacks(nextFrame);
@@ -140,23 +144,53 @@ public final class CarPreviewView extends GLSurfaceView {
         }
         requestRender();
     }
+    // MainActivity consults this before intercepting a horizontal gesture.
+    // No delayed task: the event timestamps determine whether the hold is complete.
+    boolean canRotateHome(long eventTime) {
+        return homeMode&&(homeRotationUnlocked||
+                (homeHoldEligible&&eventTime-homeDownTime>=HOME_ROTATE_HOLD));
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 cancelReturn();
-                lastX=downX=event.getX(); downY=event.getY(); dragging=false; return true;
+                lastX=downX=event.getX(); downY=event.getY();
+                dragging=false;
+                homeDownTime=event.getEventTime();
+                homeHoldEligible=homeMode;
+                homeMoved=false; homeRotationUnlocked=false;
+                return true;
             case MotionEvent.ACTION_MOVE:
-                if(!dragging && Math.hypot(event.getX()-downX,event.getY()-downY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) dragging=true;
+                boolean moved=Math.hypot(event.getX()-downX,event.getY()-downY)>
+                        android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if(homeMode&&!homeRotationUnlocked) {
+                    if(canRotateHome(event.getEventTime())) homeRotationUnlocked=true;
+                    else {
+                        if(moved) { homeHoldEligible=false; homeMoved=true; }
+                        lastX=event.getX();
+                        return true;
+                    }
+                }
+                if(!dragging&&moved) dragging=true;
                 if(dragging) {
                     SHARED_STATE.rotate((event.getX()-lastX)*360f/Math.max(1,getWidth()));
                     requestRender();
                 }
                 lastX=event.getX(); return true;
             case MotionEvent.ACTION_UP:
-                if(dragging) scheduleReturn();
-                else performClick();
-                dragging=false; return true;
-            case MotionEvent.ACTION_CANCEL: dragging=false; scheduleReturn(); return true;
+                if(dragging||homeMoved||(homeMode&&event.getEventTime()-homeDownTime>=HOME_ROTATE_HOLD))
+                    scheduleReturn();
+                else { scheduleReturn(); performClick(); }
+                dragging=false; homeHoldEligible=false; homeRotationUnlocked=false;
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if(!homeMode) return true;
+                homeMoved=true;
+                // fall through: a second pointer cancels the home rotation gesture
+            case MotionEvent.ACTION_CANCEL:
+                dragging=false; homeHoldEligible=false; homeRotationUnlocked=false;
+                scheduleReturn(); return true;
             default: return true;
         }
     }
