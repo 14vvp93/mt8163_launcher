@@ -33,7 +33,7 @@ final class DashboardStage {
         {0,964,288,953,271,978,304},
         {1,949,233,938,216,960,250},
         {2,964,178,952,161,977,195},
-        {3,1006,139,990,122,1022,156},
+        {3,1006,139,987,122,1023,159},
         {4,1058,124,1046,107,1071,141},
         {5,1112,140,1100,123,1125,157},
         {6,1153,180,1141,163,1166,197},
@@ -56,6 +56,18 @@ final class DashboardStage {
         restore(image,original,1028,264,1090,291,true);
         for(int[] n:SPEED_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
         for(int[] n:RPM_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
+
+        // The source artwork has a baked white flare between the 3 and its
+        // scale mark. Clean just that patch, preserving adjacent marks and rim.
+        // Sample the already cleaned dial so the overlapping feathered edges
+        // cannot reintroduce fragments of the old numeral.
+        int[] clean=new int[W*H];
+        image.getPixels(clean,0,W,0,0,W,H);
+        restore(image,clean,982,107,1005,132,true);
+        Paint tick=new Paint(Paint.ANTI_ALIAS_FLAG);
+        tick.setColor(0xffe5e5e8);
+        tick.setStrokeWidth(1.6f);
+        canvas.drawLine(985.5f,109.5f,992f,121.5f,tick);
 
         // Redraw labels with a consistent weight and baseline, at native resolution.
         Paint type=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
