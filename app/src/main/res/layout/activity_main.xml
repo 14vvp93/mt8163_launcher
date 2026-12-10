@@ -50,11 +50,6 @@
             android:layout_width="500dp" android:layout_height="224dp"
             android:layout_marginLeft="390dp" android:layout_marginTop="157dp"
             android:visibility="gone" />
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:id="@+id/centre_switch" android:layout_width="120dp" android:layout_height="35dp"
-            android:layout_marginLeft="770dp" android:layout_marginTop="108dp"
-            android:background="@drawable/media_button" android:gravity="center"
-            android:text="Медіа ›" android:textColor="#F5F5F5" android:textSize="19dp"
-            android:clickable="true" android:focusable="true" />
         <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/demo_badge" android:clickable="true" android:focusable="true" android:contentDescription="Відкрити 3D демо" android:layout_width="72dp" android:layout_height="20dp" android:layout_marginLeft="604dp" android:layout_marginTop="690dp" android:text="@string/demo" android:textColor="#B3FFFFFF" android:textSize="12dp" android:gravity="center" />
     </FrameLayout>
     <com.mt8163.launcher.CarPreviewView android:id="@+id/car_demo"

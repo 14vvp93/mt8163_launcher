@@ -42,7 +42,6 @@ public final class MainActivity extends Activity {
     private long centreDownTime;
     private int touchSlop;
     private final int[] touchLocation=new int[2];
-    private TextView centreSwitch;
     private boolean mediaMode, resumed, glRunning;
     private TextView clock, date, speed, rpm;
     private long lastDemoTick;
@@ -88,10 +87,8 @@ public final class MainActivity extends Activity {
         car.setHomeMode();
         mediaPanel=findViewById(R.id.media_panel);
         mediaSeek=findViewById(R.id.media_seek);
-        centreSwitch=findViewById(R.id.centre_switch);
         media=new MediaWidget(this,mediaPanel);
         mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
-        centreSwitch.setOnClickListener(v -> switchCentre(mediaMode?1:-1));
         if(mediaMode) { car.onPause(); car.setVisibility(View.GONE); }
         updateCentre();
         ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
@@ -296,7 +293,6 @@ public final class MainActivity extends Activity {
     }
 
     private void updateCentre() {
-        centreSwitch.setText(mediaMode?"‹ Авто":"Медіа ›");
         if(mediaMode) {
             if(glRunning) { car.onPause(); glRunning=false; }
             car.setVisibility(View.GONE);
