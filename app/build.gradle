@@ -8,8 +8,8 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 49
-        versionName '0.49.0-v53-app-menu-cache'
+        versionCode 50
+        versionName '0.50.0-v54-app-pages'
     }
     // mmap the original model directly from the installed APK.
     aaptOptions { noCompress 'glb' }

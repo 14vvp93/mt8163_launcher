@@ -2,12 +2,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/apps_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/apps_background" android:focusableInTouchMode="true">
-    <GridView android:id="@+id/apps_grid" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="18dp" android:paddingBottom="18dp"
-        android:clipToPadding="false" android:verticalSpacing="10dp" android:horizontalSpacing="10dp"
-        android:stretchMode="columnWidth" android:gravity="center" android:drawSelectorOnTop="false"
-        android:listSelector="@android:color/transparent" android:scrollbars="none"/>
+    <FrameLayout android:id="@+id/apps_pages" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:layout_marginBottom="28dp"/>
     <TextView android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:gravity="center" android:text="@string/apps_empty" android:textColor="#BFC0C8"
-        android:textSize="18sp" android:visibility="gone"/>
+        android:layout_marginBottom="28dp" android:gravity="center" android:text="@string/apps_empty"
+        android:textColor="#BFC0C8" android:textSize="18sp" android:visibility="gone"/>
+    <TextView android:id="@+id/apps_pages_indicator" android:layout_width="match_parent"
+        android:layout_height="28dp" android:layout_gravity="bottom" android:gravity="center"
+        android:textColor="#FFFF5367" android:textSize="13sp" android:includeFontPadding="false"
+        android:visibility="invisible"/>
 </FrameLayout>

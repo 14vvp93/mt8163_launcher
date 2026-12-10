@@ -1,5 +1,8 @@
 package com.mt8163.launcher;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
@@ -7,9 +10,13 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -22,54 +29,155 @@ import com.mt8163.launcher.AppMenuCache.Entry;
 public final class AppsActivity extends Activity {
     private List<Entry> all=Collections.emptyList();
     private AppMenuCache cache;
-    private TextView empty;
+    private TextView empty,indicator;
     private final Runnable cacheChanged=this::showCached;
-    private GridView grid;
-    private int tileHeight,iconSize;
-    private AppAdapter adapter;
+    private Pager pager;
+    private int columns, tileHeight,iconSize,perPage,page;
+    private float density;
+    private final GridView[] grids=new GridView[3];
+    private final AppAdapter[] adapters=new AppAdapter[3];
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_apps);
-        grid=findViewById(R.id.apps_grid);
         cache=AppMenuCache.get(this);
-        empty=findViewById(R.id.apps_empty);
         all=cache.entries();
-        if(!cache.ready()) empty.setText("Завантаження…");
+        empty=findViewById(R.id.apps_empty);
+        indicator=findViewById(R.id.apps_pages_indicator);
         int width=getResources().getConfiguration().screenWidthDp;
-        int columns=width>=960?6:width>=700?5:4;
-        grid.setNumColumns(columns);
-        float density=getResources().getDisplayMetrics().density;
-        tileHeight=Math.round(112*density);
+        columns=width>=960?6:width>=700?5:4;
+        density=getResources().getDisplayMetrics().density;
+        tileHeight=dp(112);
         iconSize=Math.round(tileHeight*.43f);
-        grid.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
-            int usable=r-l-grid.getPaddingLeft()-grid.getPaddingRight()-(columns-1)*grid.getHorizontalSpacing();
-            if(usable<=0) return;
-            int next=Math.max(Math.round(64*density),Math.round(usable/(float)columns*.76f));
-            if(next==tileHeight) return;
-            tileHeight=next; iconSize=Math.round(next*.43f);
-            adapter.notifyDataSetChanged();
+        perPage=columns;
+        if(state!=null) page=Math.max(0,state.getInt("page"));
+        pager=new Pager();
+        FrameLayout host=findViewById(R.id.apps_pages);
+        host.addView(pager,new FrameLayout.LayoutParams(-1,-1));
+        for(int i=0;i<3;i++) {
+            GridView grid=new GridView(this);
+            grid.setNumColumns(columns);
+            grid.setPadding(dp(18),dp(18),dp(18),dp(8));
+            grid.setHorizontalSpacing(dp(10));
+            grid.setVerticalSpacing(dp(10));
+            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            grid.setGravity(android.view.Gravity.CENTER);
+            grid.setDrawSelectorOnTop(false);
+            grid.setSelector(android.R.color.transparent);
+            grid.setVerticalScrollBarEnabled(false);
+            grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            grid.setClipToPadding(false);
+            AppAdapter adapter=new AppAdapter();
+            grids[i]=grid; adapters[i]=adapter;
+            grid.setAdapter(adapter);
+            grid.setOnItemClickListener((parent,v,position,id) -> {
+                Entry app=adapter.getItem(position);
+                if(app!=null) launch(app);
+            });
+            grid.setOnItemLongClickListener((parent,v,position,id) -> {
+                Entry app=adapter.getItem(position);
+                if(app==null) return false;
+                open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package",app.component.getPackageName(),null)));
+                return true;
+            });
+            pager.addView(grid,new FrameLayout.LayoutParams(-1,-1));
+        }
+        pager.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if(r-l==or-ol&&b-t==ob-ot) return;
+            resizePages(r-l,b-t);
         });
-        adapter=new AppAdapter();
-        grid.setAdapter(adapter);
-        grid.setEmptyView(empty);
-        grid.setOnItemClickListener((parent,v,position,id) -> launch(all.get(position)));
-        grid.setOnItemLongClickListener((parent,v,position,id) -> {
-            Entry app=all.get(position);
-            open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",app.component.getPackageName(),null)));
-            return true;
-        });
+        updateEmpty();
         findViewById(R.id.apps_root).requestFocus();
         immersive();
     }
 
+    private int dp(float value) { return Math.round(value*density); }
+    private int pageCount() { return Math.max(1,(all.size()+perPage-1)/perPage); }
+
+    private void resizePages(int width,int height) {
+        if(width<=0||height<=0) return;
+        pager.reset();
+        int anchor=page*perPage;
+        int usableWidth=width-2*dp(18)-(columns-1)*dp(10);
+        int usableHeight=Math.max(1,height-dp(18)-dp(8));
+        int desired=Math.max(dp(64),Math.round(usableWidth/(float)columns*.76f));
+        int rows=Math.max(1,(usableHeight+dp(10))/(desired+dp(10)));
+        tileHeight=Math.max(1,Math.min(desired,(usableHeight-(rows-1)*dp(10))/rows));
+        iconSize=Math.round(tileHeight*.43f);
+        perPage=columns*rows;
+        page=Math.min(pageCount()-1,anchor/perPage);
+        bindPages(true);
+    }
+
     private void showCached() {
         List<Entry> next=cache.entries();
-        empty.setText(cache.ready()?getString(R.string.apps_empty):"Завантаження…");
         if(all!=next) {
+            pager.reset();
             all=next;
-            adapter.notifyDataSetChanged();
+            page=Math.min(page,pageCount()-1);
+            bindPages(true);
         }
+        updateEmpty();
+    }
+
+    private void updateEmpty() {
+        empty.setText(cache.ready()?getString(R.string.apps_empty):"Завантаження…");
+        empty.setVisibility(all.isEmpty()?View.VISIBLE:View.GONE);
+        updateIndicator();
+    }
+
+    private void updateIndicator() {
+        int count=pageCount();
+        indicator.setVisibility(count>1?View.VISIBLE:View.INVISIBLE);
+        StringBuilder text=new StringBuilder();
+        if(count<=9) {
+            for(int i=0;i<count;i++) {
+                if(i>0) text.append("  ");
+                text.append(i==page?'●':'○');
+            }
+        } else text.append(page+1).append(" / ").append(count);
+        indicator.setText(text);
+        indicator.setContentDescription("Сторінка "+(page+1)+" з "+count);
+    }
+
+    private void bindPages(boolean force) {
+        for(int i=0;i<3;i++) {
+            int index=page+i-1;
+            boolean valid=index>=0&&index<pageCount()&&!all.isEmpty();
+            AppAdapter adapter=adapters[i];
+            int start=valid?index*perPage:-1;
+            int end=valid?Math.min(all.size(),start+perPage):-1;
+            if(force||adapter.start!=start||adapter.end!=end) {
+                adapter.start=start; adapter.end=end;
+                adapter.notifyDataSetChanged();
+                grids[i].setSelection(0);
+            }
+            grids[i].setVisibility(valid?View.VISIBLE:View.INVISIBLE);
+            grids[i].setImportantForAccessibility(i==1?View.IMPORTANT_FOR_ACCESSIBILITY_AUTO:
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        pager.position(0f);
+        updateIndicator();
+    }
+
+    private void movePage(int direction) {
+        int target=page+direction;
+        if(target<0||target>=pageCount()) { pager.position(0f); return; }
+        page=target;
+        // Reuse the already rendered neighbour as the new current page.
+        if(direction>0) {
+            GridView first=grids[0]; AppAdapter firstAdapter=adapters[0];
+            grids[0]=grids[1]; adapters[0]=adapters[1];
+            grids[1]=grids[2]; adapters[1]=adapters[2];
+            grids[2]=first; adapters[2]=firstAdapter;
+        } else {
+            GridView last=grids[2]; AppAdapter lastAdapter=adapters[2];
+            grids[2]=grids[1]; adapters[2]=adapters[1];
+            grids[1]=grids[0]; adapters[1]=adapters[0];
+            grids[0]=last; adapters[0]=lastAdapter;
+        }
+        bindPages(false);
     }
 
     private void launch(Entry app) {
@@ -96,8 +204,13 @@ public final class AppsActivity extends Activity {
         immersive();
     }
     @Override protected void onStop() {
+        pager.reset();
         cache.removeListener(cacheChanged);
         super.onStop();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("page",page);
+        super.onSaveInstanceState(state);
     }
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
@@ -109,18 +222,132 @@ public final class AppsActivity extends Activity {
             |View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    /** Three recycled pages. Intercept only horizontal drags, preserving taps and long presses. */
+    private final class Pager extends FrameLayout {
+        private final int slop=ViewConfiguration.get(AppsActivity.this).getScaledTouchSlop();
+        private float downX,downY,offset;
+        private long downTime;
+        private boolean dragging,blocked,vertical;
+        private ValueAnimator animation;
+
+        Pager() { super(AppsActivity.this); setClipChildren(true); }
+
+        void position(float value) {
+            offset=value;
+            for(int i=0;i<3;i++) if(grids[i]!=null)
+                grids[i].setTranslationX((i-1)*getWidth()+offset);
+        }
+
+        void reset() {
+            if(animation!=null) {
+                animation.removeAllListeners();
+                animation.cancel();
+                animation=null;
+            }
+            dragging=false; blocked=false; vertical=false;
+            position(0f);
+        }
+
+        private void startTouch(MotionEvent event) {
+            downX=event.getX(); downY=event.getY();
+            downTime=event.getEventTime();
+            dragging=false; vertical=false;
+            blocked=animation!=null;
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+            switch(event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startTouch(event);
+                    return blocked;
+                case MotionEvent.ACTION_MOVE:
+                    if(blocked) return true;
+                    if(vertical||pageCount()<2) return false;
+                    float dx=Math.abs(event.getX()-downX),dy=Math.abs(event.getY()-downY);
+                    if(dy>slop&&dy>=dx) { vertical=true; return false; }
+                    if(dx>slop&&dx>dy*1.2f) {
+                        dragging=true;
+                        return true;
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_UP:
+                    dragging=false;
+                    break;
+            }
+            return false;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            switch(event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startTouch(event);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(blocked||vertical||pageCount()<2) return true;
+                    float dx=event.getX()-downX,dy=event.getY()-downY;
+                    if(!dragging) {
+                        if(Math.abs(dy)>slop&&Math.abs(dy)>=Math.abs(dx)) { vertical=true; return true; }
+                        dragging=Math.abs(dx)>slop&&Math.abs(dx)>Math.abs(dy)*1.2f;
+                    }
+                    if(dragging) {
+                        if((page==0&&dx>0)||(page==pageCount()-1&&dx<0)) dx*=.18f;
+                        position(Math.max(-getWidth(),Math.min(getWidth(),dx)));
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if(!blocked&&dragging) {
+                        float distance=event.getX()-downX;
+                        long elapsed=Math.max(1,event.getEventTime()-downTime);
+                        boolean enough=Math.abs(distance)>getWidth()*.19f||
+                                (Math.abs(distance)>dp(42)&&Math.abs(distance)/elapsed>.45f*density);
+                        int direction=enough?(distance<0?1:-1):0;
+                        if(page+direction<0||page+direction>=pageCount()) direction=0;
+                        settle(direction);
+                    }
+                    dragging=false; blocked=false;
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if(dragging) settle(0);
+                    dragging=false; blocked=true;
+                    return true;
+            }
+            return true;
+        }
+
+        private void settle(final int direction) {
+            if(animation!=null) return;
+            animation=ValueAnimator.ofFloat(offset,-direction*getWidth());
+            animation.setDuration(180);
+            animation.setInterpolator(new DecelerateInterpolator());
+            animation.addUpdateListener(a -> position((float)a.getAnimatedValue()));
+            animation.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator a) {
+                    animation=null;
+                    if(direction!=0) movePage(direction); else position(0f);
+                }
+            });
+            animation.start();
+        }
+    }
+
     private final class AppAdapter extends BaseAdapter {
-        @Override public int getCount() { return all.size(); }
-        @Override public Entry getItem(int position) { return all.get(position); }
-        @Override public long getItemId(int position) { return position; }
+        int start=-1,end=-1;
+        @Override public int getCount() { return Math.max(0,end-start); }
+        @Override public Entry getItem(int position) {
+            int index=start+position;
+            return start>=0&&position>=0&&index<end&&index<all.size()?all.get(index):null;
+        }
+        @Override public long getItemId(int position) { return start+position; }
         @Override public View getView(int position,View convertView,ViewGroup parent) {
             View tile=convertView==null?LayoutInflater.from(AppsActivity.this).inflate(R.layout.item_app,parent,false):convertView;
             Entry app=getItem(position);
+            if(app==null) return tile;
             if(convertView==null) tile.setBackground(TileArt.background(getResources()));
             ImageView icon=tile.findViewById(R.id.app_icon);
             TextView label=tile.findViewById(R.id.app_label);
             label.setText(app.label);
-            float density=getResources().getDisplayMetrics().density;
             label.setTextSize(TypedValue.COMPLEX_UNIT_PX,Math.max(11*density,Math.min(22*density,tileHeight*.145f)));
             ViewGroup.LayoutParams cell=tile.getLayoutParams();
             cell.height=tileHeight;
