@@ -115,6 +115,8 @@ public final class MainActivity extends Activity {
         findViewById(R.id.apps).setOnClickListener(v -> open(new Intent(this, AppsActivity.class)));
         findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
         immersive();
+        // Warm once in the worker after the home layout has been created.
+        AppMenuCache.get(this).warm();
     }
 
     private void updateCentre() {

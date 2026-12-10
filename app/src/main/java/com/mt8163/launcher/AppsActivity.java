@@ -1,17 +1,11 @@
 package com.mt8163.launcher;
 
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.graphics.drawable.Drawable;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,35 +15,27 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.util.TypedValue;
 import android.widget.Toast;
-import java.text.Collator;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Collections;
+import com.mt8163.launcher.AppMenuCache.Entry;
 
 public final class AppsActivity extends Activity {
-    private final List<Entry> all=new ArrayList<>();
-    private final LruCache<String,Bitmap> icons=new LruCache<>(48);
+    private List<Entry> all=Collections.emptyList();
+    private AppMenuCache cache;
+    private TextView empty;
+    private final Runnable cacheChanged=this::showCached;
     private GridView grid;
     private int tileHeight,iconSize;
     private AppAdapter adapter;
-
-    private static final class Entry {
-        final ResolveInfo info;
-        final ComponentName component;
-        final String label;
-        Entry(ResolveInfo info,PackageManager pm) {
-            this.info=info;
-            component=new ComponentName(info.activityInfo.packageName,info.activityInfo.name);
-            CharSequence text=info.loadLabel(pm);
-            label=text==null?component.getPackageName():text.toString();
-        }
-    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_apps);
         grid=findViewById(R.id.apps_grid);
+        cache=AppMenuCache.get(this);
+        empty=findViewById(R.id.apps_empty);
+        all=cache.entries();
+        if(!cache.ready()) empty.setText("Завантаження…");
         int width=getResources().getConfiguration().screenWidthDp;
         int columns=width>=960?6:width>=700?5:4;
         grid.setNumColumns(columns);
@@ -66,7 +52,7 @@ public final class AppsActivity extends Activity {
         });
         adapter=new AppAdapter();
         grid.setAdapter(adapter);
-        grid.setEmptyView(findViewById(R.id.apps_empty));
+        grid.setEmptyView(empty);
         grid.setOnItemClickListener((parent,v,position,id) -> launch(all.get(position)));
         grid.setOnItemLongClickListener((parent,v,position,id) -> {
             Entry app=all.get(position);
@@ -77,21 +63,13 @@ public final class AppsActivity extends Activity {
         immersive();
     }
 
-    private void reload() {
-        PackageManager pm=getPackageManager();
-        Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        all.clear();
-        HashSet<ComponentName> seen=new HashSet<>();
-        for(ResolveInfo info:pm.queryIntentActivities(query,0)) {
-            if(info.activityInfo==null || getPackageName().equals(info.activityInfo.packageName)) continue;
-            Entry app=new Entry(info,pm);
-            if(seen.add(app.component)) all.add(app);
+    private void showCached() {
+        List<Entry> next=cache.entries();
+        empty.setText(cache.ready()?getString(R.string.apps_empty):"Завантаження…");
+        if(all!=next) {
+            all=next;
+            adapter.notifyDataSetChanged();
         }
-        Collator collator=Collator.getInstance(new Locale("uk","UA"));
-        collator.setStrength(Collator.PRIMARY);
-        all.sort((a,b) -> collator.compare(a.label,b.label));
-        icons.evictAll();
-        adapter.notifyDataSetChanged();
     }
 
     private void launch(Entry app) {
@@ -103,14 +81,23 @@ public final class AppsActivity extends Activity {
         try { startActivity(intent); }
         catch(ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this,R.string.app_unavailable,Toast.LENGTH_SHORT).show();
-            reload();
+            cache.invalidate();
         }
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        cache.addListener(cacheChanged);
+        showCached();
+        cache.warm();
+    }
     @Override protected void onResume() {
         super.onResume();
-        reload();
         immersive();
+    }
+    @Override protected void onStop() {
+        cache.removeListener(cacheChanged);
+        super.onStop();
     }
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
@@ -142,14 +129,7 @@ public final class AppsActivity extends Activity {
             image.width=image.height=iconSize;
             icon.setLayoutParams(image);
             tile.setContentDescription(app.label);
-            String key=app.component.flattenToString();
-            Bitmap cached=icons.get(key);
-            if(cached==null) {
-                Drawable drawable=app.info.loadIcon(getPackageManager());
-                cached=AppIconArt.render(drawable);
-                if(cached!=null) icons.put(key,cached);
-            }
-            icon.setImageBitmap(cached);
+            cache.bindIcon(app,icon);
             return tile;
         }
     }
