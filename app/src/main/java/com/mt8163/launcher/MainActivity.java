@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private TextView clock, date, speed, rpm;
     private long lastDemoTick;
     private double demoSeconds;
+    private long telemetrySecond=-1;
     private long displayedMinute = -1;
     private int previousSpeed = -1, previousRpm = -1;
 
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
             int kmh=(int)Math.round(nextSpeed);
             int rev=750+Math.round(kmh*22.5f);
             updateGauges(kmh, rev);
+            updateDemoTelemetry();
             long now = System.currentTimeMillis();
             long minute = now / 60000;
             if (minute != displayedMinute) {
@@ -134,6 +136,27 @@ public final class MainActivity extends Activity {
                 car.onResume(); glRunning=true; car.requestRender();
             }
         }
+    }
+
+    // Synthetic DEMO readings only. Keep the future real-data setters separate.
+    // Use elapsed visible demo time and the existing tick, with no extra timer.
+    private void updateDemoTelemetry() {
+        long second=(long)demoSeconds;
+        if(second==telemetrySecond) return;
+        long previous=telemetrySecond;
+        telemetrySecond=second;
+        if(previous<0||second/5!=previous/5)
+            telemetry.setCoolantC(87f+4f*demoWave(second/5*5,80));
+        if(previous<0||second/2!=previous/2)
+            telemetry.setVoltageV(13.9f+.3f*demoWave(second/2*2,18));
+        if(previous<0||second/10!=previous/10)
+            telemetry.setRangeKm(Math.round(420f-10f*demoWave(second/10*10,120)));
+        if(previous<0||second/15!=previous/15)
+            telemetry.setOutsideC(17f+2f*demoWave(second/15*15,180));
+    }
+
+    private static float demoWave(long seconds,int period) {
+        return (float)Math.sin(2.0*Math.PI*(seconds%period)/period);
     }
 
     private void updateGauges(int kmh, int rev) {
