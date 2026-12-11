@@ -90,7 +90,6 @@ final class DashboardStage {
         // Crisp antialiased numerals, without a soft raster shadow.
         // Slightly condensed speed numerals allow larger glyphs without crowding
         // the three-digit labels at the top of the dial.
-        type.setTextScaleX(.90f);
         fitSpeedLabels(type,ink,speedAngles);
         drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false,132f);
         type.setTextScaleX(1f);
@@ -167,16 +166,14 @@ final class DashboardStage {
     }
 
     private static void fitSpeedLabels(Paint p,Rect ink,float[] angles) {
-        p.setTextSize(27f);
-        // Prefer larger glyph height, then reduce width only as necessary.
-        // The common scale is retained for every speed label.
-        for(int size=27;size>=18;size--) {
-            p.setTextSize(size);
-            for(int width=90;width>=76;width-=2) {
-                p.setTextScaleX(width/100f);
-                if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
-            }
+        // Keep the requested 30 px height; fit width using the actual font.
+        p.setTextSize(30f);
+        for(int width=100;width>=40;width--) {
+            p.setTextScaleX(width/100f);
+            if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
         }
+        // Defensive fallback for an unusually wide vendor font.
+        fitLabels(p,ink,SPEED_LABELS,angles,30f,132f);
     }
 
     private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size,float outer) {
@@ -186,7 +183,7 @@ final class DashboardStage {
     }
 
     private static boolean labelsFit(Paint p,Rect ink,int[][] labels,float[] angles,float outer) {
-        RectF previous=null;
+        RectF[] placed=new RectF[labels.length];
         for(int i=0;i<labels.length;i++) {
             String value=Integer.toString(labels[i][0]);
             p.getTextBounds(value,0,value.length(),ink);
@@ -198,8 +195,8 @@ final class DashboardStage {
                     ||outerRadius(r,dx,dy,w,h)>outer-LABEL_GAP) return false;
             float x=dx*r,y=dy*r;
             RectF current=new RectF(x-w-1f,y-h-1f,x+w+1f,y+h+1f);
-            if(previous!=null && RectF.intersects(previous,current)) return false;
-            previous=current;
+            for(int j=0;j<i;j++) if(RectF.intersects(placed[j],current)) return false;
+            placed[i]=current;
         }
         return true;
     }
