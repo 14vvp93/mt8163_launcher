@@ -90,9 +90,9 @@ final class DashboardStage {
         // Crisp antialiased numerals, without a soft raster shadow.
         // Slightly condensed speed numerals allow larger glyphs without crowding
         // the three-digit labels at the top of the dial.
-        type.setTextScaleX(.88f);
-        fitLabels(type,ink,SPEED_LABELS,speedAngles,25f,128f);
-        drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false,128f);
+        type.setTextScaleX(.90f);
+        fitSpeedLabels(type,ink,speedAngles);
+        drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false,132f);
         type.setTextScaleX(1f);
         fitLabels(type,ink,RPM_LABELS,rpmAngles,30f,LABEL_OUTER);
         drawLabels(canvas,type,ink,1059f,RPM_LABELS,rpmAngles,true,LABEL_OUTER);
@@ -112,15 +112,17 @@ final class DashboardStage {
         for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
             float dx=left+x-cx,dy=top+y-DIAL_Y;
             float r=(float)Math.hypot(dx,dy);
-            if(r<115f||r>151f) continue;
+            float innerEdge=cx<640f?110f:115f;
+            if(r<innerEdge||r>151f) continue;
             float a=Math.abs((float)Math.toDegrees(Math.atan2(dx,-dy)));
             if(a>138f) continue;
-            int ix=Math.round(152+dx*113f/r),iy=Math.round(152+dy*113f/r);
+            float sampleRadius=innerEdge-2f;
+            int ix=Math.round(152+dx*sampleRadius/r),iy=Math.round(152+dy*sampleRadius/r);
             int ox=Math.round(152+dx*152f/r),oy=Math.round(152+dy*152f/r);
             int inner=darkSample(pixels[iy*size+ix]);
             int outer=darkSample(pixels[oy*size+ox]);
-            int value=mix(inner,outer,(r-115f)/36f);
-            float feather=Math.min(1f,Math.min(Math.min(r-115f,151f-r)/2f,(138f-a)/3f));
+            int value=mix(inner,outer,(r-innerEdge)/(151f-innerEdge));
+            float feather=Math.min(1f,Math.min(Math.min(r-innerEdge,151f-r)/2f,(138f-a)/3f));
             clean[y*size+x]=mix(pixels[y*size+x],value,feather);
         }
         image.setPixels(clean,0,size,left,top,size,size);
@@ -134,7 +136,7 @@ final class DashboardStage {
             boolean major=i%4==0, middle=i%2==0;
             double a=Math.toRadians(dialAngle(i,count));
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
-            float inner=rpm?(major?126f:middle?130f:133f):(major?131f:middle?134f:136f);
+            float inner=rpm?(major?126f:middle?130f:133f):(major?135f:middle?138f:140f);
             p.setStrokeWidth(major?2.4f:middle?1.7f:1.3f);
             p.setColor(rpm&&i>=28?0xffff4050:major?0xfffafafa:0xffd8dce1);
             canvas.drawLine(cx+dx*inner,DIAL_Y+dy*inner,
@@ -162,6 +164,19 @@ final class DashboardStage {
             else hi=r;
         }
         return (lo+hi)*.5f;
+    }
+
+    private static void fitSpeedLabels(Paint p,Rect ink,float[] angles) {
+        p.setTextSize(27f);
+        // Prefer larger glyph height, then reduce width only as necessary.
+        // The common scale is retained for every speed label.
+        for(int size=27;size>=18;size--) {
+            p.setTextSize(size);
+            for(int width=90;width>=76;width-=2) {
+                p.setTextScaleX(width/100f);
+                if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
+            }
+        }
     }
 
     private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size,float outer) {
