@@ -166,13 +166,9 @@ final class DashboardStage {
     }
 
     private static void fitSpeedLabels(Paint p,Rect ink,float[] angles) {
-        // Keep the requested 30 px height; fit width using the actual font.
-        p.setTextSize(30f);
-        for(int width=100;width>=40;width--) {
-            p.setTextScaleX(width/100f);
-            if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
-        }
-        // Defensive fallback for an unusually wide vendor font.
+        // Preserve natural glyph proportions instead of squeezing the width.
+        // Use the largest size that fits all twelve labels.
+        p.setTextScaleX(1f);
         fitLabels(p,ink,SPEED_LABELS,angles,30f,132f);
     }
 
