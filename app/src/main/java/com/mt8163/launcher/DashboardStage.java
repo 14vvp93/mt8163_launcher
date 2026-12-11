@@ -41,12 +41,20 @@ final class DashboardStage {
         {8,1157,288,1145,271,1170,305}
     };
 
-    // Angles of the original major ticks, measured on the dashboard artwork.
-    // Both dials use the same centre height and radial text corridor.
-    private static final float[] SPEED_ANGLES={-122.5f,-92.5f,-70f,-46f,-23.2f,0f,24f,45.8f,66.5f,86.5f,105.8f,124.5f};
-    private static final float[] RPM_ANGLES={-122.5f,-89.2f,-59.2f,-30.2f,0.2f,29f,59f,89.5f,121.2f};
-    private static final float DIAL_Y=235f, LABEL_INNER=85f, LABEL_OUTER=130f;
+    // Shared calibration for both needles, major marks and numerals.
+    private static final float DIAL_Y=235f, LABEL_INNER=85f, LABEL_OUTER=123f;
     private static final float LABEL_GAP=3f;
+    static float speedAngle(float speed) { return dialAngle(speed,220f); }
+    static float rpmAngle(float rpm) { return dialAngle(rpm,8000f); }
+    private static float dialAngle(float value,float max) {
+        return -120f+240f*Math.max(0f,Math.min(max,value))/max;
+    }
+    private static float[] angles(int[][] labels,boolean rpm) {
+        float[] result=new float[labels.length];
+        for(int i=0;i<labels.length;i++)
+            result[i]=rpm?rpmAngle(labels[i][0]*1000f):speedAngle(labels[i][0]);
+        return result;
+    }
 
     private static void cleanInstruments(Bitmap image,Canvas canvas) {
         int[] original=new int[W*H];
@@ -64,16 +72,14 @@ final class DashboardStage {
         for(int[] n:SPEED_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
         for(int[] n:RPM_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
 
-        // The source artwork has a baked white flare between the 3 and its
-        // scale mark. Clean just that patch, preserving adjacent marks and rim.
-        // Sample the already cleaned dial so the overlapping feathered edges
-        // cannot reintroduce fragments of the old numeral.
-        image.getPixels(original,0,W,0,0,W,H);
-        restore(image,original,982,107,1005,132,true);
-        Paint tick=new Paint(Paint.ANTI_ALIAS_FLAG);
-        tick.setColor(0xffe5e5e8);
-        tick.setStrokeWidth(1.6f);
-        canvas.drawLine(985.5f,109.5f,992f,121.5f,tick);
+        // Remove the old raster ticks only within the upper scale band.
+        // Preserve the outer chrome surround, lower indicator area and inner ring.
+        cleanTickBand(image,219f);
+        cleanTickBand(image,1059f);
+        drawTicks(canvas,219f,false);
+        drawTicks(canvas,1059f,true);
+        float[] speedAngles=angles(SPEED_LABELS,false);
+        float[] rpmAngles=angles(RPM_LABELS,true);
 
         // Fit each scale separately. Single-digit RPM labels can be larger.
         // Balance the actual ink between the inner ring and the outer ticks.
@@ -81,17 +87,57 @@ final class DashboardStage {
         type.setTypeface(LauncherTypography.BOLD_ITALIC);
         type.setTextAlign(Paint.Align.LEFT);
         Rect ink=new Rect();
-        type.setShadowLayer(1.2f,0,0.6f,0xff000000);
-        fitLabels(type,ink,SPEED_LABELS,SPEED_ANGLES,24f);
-        drawLabels(canvas,type,ink,219f,SPEED_LABELS,SPEED_ANGLES,false);
-        fitLabels(type,ink,RPM_LABELS,RPM_ANGLES,30f);
-        drawLabels(canvas,type,ink,1059f,RPM_LABELS,RPM_ANGLES,true);
+        // Crisp antialiased numerals, without a soft raster shadow.
+        fitLabels(type,ink,SPEED_LABELS,speedAngles,23f);
+        drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false);
+        fitLabels(type,ink,RPM_LABELS,rpmAngles,30f);
+        drawLabels(canvas,type,ink,1059f,RPM_LABELS,rpmAngles,true);
         type.setTextAlign(Paint.Align.CENTER);
         type.setTypeface(LauncherTypography.ITALIC);
         type.setTextSize(23f);
         type.setColor(0xfff5f6f8);
         canvas.drawText("RPM",1059f,284f,type);
     }
+    private static void cleanTickBand(Bitmap image,float cx) {
+        // Interpolate radially across the old tick strip, with a feathered edge.
+        // Sampling inside/outside the strip retains the dial's red ambient glow.
+        int left=(int)cx-148,top=(int)DIAL_Y-148,size=297;
+        int[] pixels=new int[size*size];
+        image.getPixels(pixels,0,size,left,top,size,size);
+        int[] clean=pixels.clone();
+        for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
+            float dx=left+x-cx,dy=top+y-DIAL_Y;
+            float r=(float)Math.hypot(dx,dy);
+            if(r<119f||r>147f) continue;
+            float a=Math.abs((float)Math.toDegrees(Math.atan2(dx,-dy)));
+            if(a>135f) continue;
+            int ix=Math.round(148+dx*117f/r),iy=Math.round(148+dy*117f/r);
+            int ox=Math.round(148+dx*148f/r),oy=Math.round(148+dy*148f/r);
+            int inner=darkSample(pixels[iy*size+ix]);
+            int outer=darkSample(pixels[oy*size+ox]);
+            int value=mix(inner,outer,(r-119f)/28f);
+            float feather=Math.min(1f,Math.min(Math.min(r-119f,147f-r)/2f,(135f-a)/3f));
+            clean[y*size+x]=mix(pixels[y*size+x],value,feather);
+        }
+        image.setPixels(clean,0,size,left,top,size,size);
+    }
+
+    private static void drawTicks(Canvas canvas,float cx,boolean rpm) {
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        int count=rpm?32:44;
+        for(int i=0;i<=count;i++) {
+            boolean major=i%4==0, middle=i%2==0;
+            double a=Math.toRadians(dialAngle(i,count));
+            float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
+            float inner=major?126f:middle?130f:133f;
+            p.setStrokeWidth(major?2.4f:middle?1.7f:1.3f);
+            p.setColor(rpm&&i>=28?0xffff4050:major?0xfffafafa:0xffd8dce1);
+            canvas.drawLine(cx+dx*inner,DIAL_Y+dy*inner,
+                    cx+dx*141f,DIAL_Y+dy*141f,p);
+        }
+    }
+
     private static float innerRadius(float r,float dx,float dy,float w,float h) {
         return (float)Math.hypot(Math.max(0f,Math.abs(dx*r)-w),
                 Math.max(0f,Math.abs(dy*r)-h));

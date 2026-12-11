@@ -483,7 +483,7 @@ public final class MainActivity extends Activity {
         speed.setText(kmh<0?"—":Integer.toString(kmh));
         // Keep the actual digital reading; only limit the needle to its dial.
         int needleKmh=Math.max(0,Math.min(220,kmh));
-        speedTargetAngle=needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f;
+        speedTargetAngle=DashboardStage.speedAngle(needleKmh);
         if(speedModeAnimation==null) speedNeedle.setRotation(speedTargetAngle);
     }
 
@@ -491,7 +491,7 @@ public final class MainActivity extends Activity {
         updateSpeed(kmh);
         if (rev != previousRpm) {
             rpm.setText(Integer.toString(rev));
-            rpmNeedle.setRotation(-120f + rev * 0.03f);
+            rpmNeedle.setRotation(DashboardStage.rpmAngle(rev));
             previousRpm = rev;
         }
     }
