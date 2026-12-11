@@ -88,10 +88,14 @@ final class DashboardStage {
         type.setTextAlign(Paint.Align.LEFT);
         Rect ink=new Rect();
         // Crisp antialiased numerals, without a soft raster shadow.
-        fitLabels(type,ink,SPEED_LABELS,speedAngles,23f);
-        drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false);
-        fitLabels(type,ink,RPM_LABELS,rpmAngles,30f);
-        drawLabels(canvas,type,ink,1059f,RPM_LABELS,rpmAngles,true);
+        // Slightly condensed speed numerals allow larger glyphs without crowding
+        // the three-digit labels at the top of the dial.
+        type.setTextScaleX(.88f);
+        fitLabels(type,ink,SPEED_LABELS,speedAngles,25f,128f);
+        drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false,128f);
+        type.setTextScaleX(1f);
+        fitLabels(type,ink,RPM_LABELS,rpmAngles,30f,LABEL_OUTER);
+        drawLabels(canvas,type,ink,1059f,RPM_LABELS,rpmAngles,true,LABEL_OUTER);
         type.setTextAlign(Paint.Align.CENTER);
         type.setTypeface(LauncherTypography.ITALIC);
         type.setTextSize(23f);
@@ -101,22 +105,22 @@ final class DashboardStage {
     private static void cleanTickBand(Bitmap image,float cx) {
         // Interpolate radially across the old tick strip, with a feathered edge.
         // Sampling inside/outside the strip retains the dial's red ambient glow.
-        int left=(int)cx-148,top=(int)DIAL_Y-148,size=297;
+        int left=(int)cx-152,top=(int)DIAL_Y-152,size=305;
         int[] pixels=new int[size*size];
         image.getPixels(pixels,0,size,left,top,size,size);
         int[] clean=pixels.clone();
         for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
             float dx=left+x-cx,dy=top+y-DIAL_Y;
             float r=(float)Math.hypot(dx,dy);
-            if(r<119f||r>147f) continue;
+            if(r<115f||r>151f) continue;
             float a=Math.abs((float)Math.toDegrees(Math.atan2(dx,-dy)));
-            if(a>135f) continue;
-            int ix=Math.round(148+dx*117f/r),iy=Math.round(148+dy*117f/r);
-            int ox=Math.round(148+dx*148f/r),oy=Math.round(148+dy*148f/r);
+            if(a>138f) continue;
+            int ix=Math.round(152+dx*113f/r),iy=Math.round(152+dy*113f/r);
+            int ox=Math.round(152+dx*152f/r),oy=Math.round(152+dy*152f/r);
             int inner=darkSample(pixels[iy*size+ix]);
             int outer=darkSample(pixels[oy*size+ox]);
-            int value=mix(inner,outer,(r-119f)/28f);
-            float feather=Math.min(1f,Math.min(Math.min(r-119f,147f-r)/2f,(135f-a)/3f));
+            int value=mix(inner,outer,(r-115f)/36f);
+            float feather=Math.min(1f,Math.min(Math.min(r-115f,151f-r)/2f,(138f-a)/3f));
             clean[y*size+x]=mix(pixels[y*size+x],value,feather);
         }
         image.setPixels(clean,0,size,left,top,size,size);
@@ -130,11 +134,11 @@ final class DashboardStage {
             boolean major=i%4==0, middle=i%2==0;
             double a=Math.toRadians(dialAngle(i,count));
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
-            float inner=major?126f:middle?130f:133f;
+            float inner=rpm?(major?126f:middle?130f:133f):(major?131f:middle?134f:136f);
             p.setStrokeWidth(major?2.4f:middle?1.7f:1.3f);
             p.setColor(rpm&&i>=28?0xffff4050:major?0xfffafafa:0xffd8dce1);
             canvas.drawLine(cx+dx*inner,DIAL_Y+dy*inner,
-                    cx+dx*141f,DIAL_Y+dy*141f,p);
+                    cx+dx*(rpm?141f:145f),DIAL_Y+dy*(rpm?141f:145f),p);
         }
     }
 
@@ -148,35 +152,35 @@ final class DashboardStage {
     }
 
     // Balance the two radial gaps, using the actual italic glyph bounds.
-    private static float labelRadius(Rect ink,float dx,float dy) {
+    private static float labelRadius(Rect ink,float dx,float dy,float outer) {
         float w=ink.width()*.5f,h=ink.height()*.5f;
-        float lo=LABEL_INNER,hi=LABEL_OUTER;
+        float lo=LABEL_INNER,hi=outer;
         for(int i=0;i<12;i++) {
             float r=(lo+hi)*.5f;
             if(innerRadius(r,dx,dy,w,h)+outerRadius(r,dx,dy,w,h)
-                    <LABEL_INNER+LABEL_OUTER) lo=r;
+                    <LABEL_INNER+outer) lo=r;
             else hi=r;
         }
         return (lo+hi)*.5f;
     }
 
-    private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size) {
+    private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size,float outer) {
         p.setTextSize(size);
-        while(p.getTextSize()>18f && !labelsFit(p,ink,labels,angles))
+        while(p.getTextSize()>18f && !labelsFit(p,ink,labels,angles,outer))
             p.setTextSize(p.getTextSize()-.5f);
     }
 
-    private static boolean labelsFit(Paint p,Rect ink,int[][] labels,float[] angles) {
+    private static boolean labelsFit(Paint p,Rect ink,int[][] labels,float[] angles,float outer) {
         RectF previous=null;
         for(int i=0;i<labels.length;i++) {
             String value=Integer.toString(labels[i][0]);
             p.getTextBounds(value,0,value.length(),ink);
             double a=Math.toRadians(angles[i]);
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
-            float r=labelRadius(ink,dx,dy);
+            float r=labelRadius(ink,dx,dy,outer);
             float w=ink.width()*.5f,h=ink.height()*.5f;
             if(innerRadius(r,dx,dy,w,h)<LABEL_INNER+LABEL_GAP
-                    ||outerRadius(r,dx,dy,w,h)>LABEL_OUTER-LABEL_GAP) return false;
+                    ||outerRadius(r,dx,dy,w,h)>outer-LABEL_GAP) return false;
             float x=dx*r,y=dy*r;
             RectF current=new RectF(x-w-1f,y-h-1f,x+w+1f,y+h+1f);
             if(previous!=null && RectF.intersects(previous,current)) return false;
@@ -186,14 +190,14 @@ final class DashboardStage {
     }
 
     private static void drawLabels(Canvas c,Paint p,Rect ink,float cx,
-                                   int[][] labels,float[] angles,boolean rpm) {
+                                   int[][] labels,float[] angles,boolean rpm,float outer) {
         for(int i=0;i<labels.length;i++) {
             int number=labels[i][0];
             String value=Integer.toString(number);
             p.getTextBounds(value,0,value.length(),ink);
             double a=Math.toRadians(angles[i]);
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
-            float r=labelRadius(ink,dx,dy);
+            float r=labelRadius(ink,dx,dy,outer);
             p.setColor(rpm&&number>=7?0xffff283b:0xfff5f6f8);
             c.drawText(value,cx+dx*r-ink.exactCenterX(),
                     DIAL_Y+dy*r-ink.exactCenterY(),p);
