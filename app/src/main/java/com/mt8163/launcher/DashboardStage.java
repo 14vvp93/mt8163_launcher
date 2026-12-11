@@ -44,7 +44,10 @@ final class DashboardStage {
     // Shared calibration for both needles, major marks and numerals.
     private static final float DIAL_Y=235f, LABEL_INNER=85f, LABEL_OUTER=123f;
     private static final float LABEL_GAP=3f;
-    static float speedAngle(float speed) { return dialAngle(speed,220f); }
+    static float speedAngle(float speed) {
+        float v=Math.max(0f,Math.min(220f,speed));
+        return v<=100f?-120f+v*1.2f:v-100f;
+    }
     static float rpmAngle(float rpm) { return dialAngle(rpm,8000f); }
     private static float dialAngle(float value,float max) {
         return -120f+240f*Math.max(0f,Math.min(max,value))/max;
@@ -133,7 +136,7 @@ final class DashboardStage {
         int count=rpm?32:44;
         for(int i=0;i<=count;i++) {
             boolean major=i%4==0, middle=i%2==0;
-            double a=Math.toRadians(dialAngle(i,count));
+            double a=Math.toRadians(rpm?dialAngle(i,count):speedAngle(i*5f));
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
             float inner=rpm?(major?126f:middle?130f:133f):(major?135f:middle?138f:140f);
             p.setStrokeWidth(major?2.4f:middle?1.7f:1.3f);
@@ -155,21 +158,26 @@ final class DashboardStage {
     // Balance the two radial gaps, using the actual italic glyph bounds.
     private static float labelRadius(Rect ink,float dx,float dy,float outer) {
         float w=ink.width()*.5f,h=ink.height()*.5f;
-        float lo=LABEL_INNER,hi=outer;
+        float inner=outer==132f?79f:LABEL_INNER;
+        float lo=inner,hi=outer;
         for(int i=0;i<12;i++) {
             float r=(lo+hi)*.5f;
             if(innerRadius(r,dx,dy,w,h)+outerRadius(r,dx,dy,w,h)
-                    <LABEL_INNER+outer) lo=r;
+                    <inner+outer) lo=r;
             else hi=r;
         }
         return (lo+hi)*.5f;
     }
 
     private static void fitSpeedLabels(Paint p,Rect ink,float[] angles) {
-        // Preserve natural glyph proportions instead of squeezing the width.
-        // Use the largest size that fits all twelve labels.
-        p.setTextScaleX(1f);
-        fitLabels(p,ink,SPEED_LABELS,angles,30f,132f);
+        // Prefer natural proportions; allow at most 5% horizontal correction.
+        for(float size=31f;size>=18f;size-=.5f) {
+            p.setTextSize(size);
+            for(int width=100;width>=95;width--) {
+                p.setTextScaleX(width/100f);
+                if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
+            }
+        }
     }
 
     private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size,float outer) {
@@ -187,7 +195,7 @@ final class DashboardStage {
             float dx=(float)Math.sin(a),dy=-(float)Math.cos(a);
             float r=labelRadius(ink,dx,dy,outer);
             float w=ink.width()*.5f,h=ink.height()*.5f;
-            if(innerRadius(r,dx,dy,w,h)<LABEL_INNER+LABEL_GAP
+            if(innerRadius(r,dx,dy,w,h)<(outer==132f?79f:LABEL_INNER)+LABEL_GAP
                     ||outerRadius(r,dx,dy,w,h)>outer-LABEL_GAP) return false;
             float x=dx*r,y=dy*r;
             RectF current=new RectF(x-w-1f,y-h-1f,x+w+1f,y+h+1f);
