@@ -614,15 +614,12 @@ public final class CarPreviewView extends GLSurfaceView {
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
                 Material[] mats=new Material[materials.length()];
                 for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights,settings.optJSONObject("paint"));
-                texture=uploadTexture(UaPlateTexture.create(),false);
+                byte[] plate=read(context,"car/plate.png");
+                texture=uploadTexture(BitmapFactory.decodeByteArray(plate,0,plate.length),false);
                 byte[] env=read(context,"car/studio.png");
                 studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);
-                // Reuse the visible skyline as a small, approximate environment strip.
-                Bitmap panorama=BitmapFactory.decodeResource(context.getResources(),R.drawable.city_stage);
-                Bitmap skyline=Bitmap.createBitmap(panorama,56,48,488,112);
-                Bitmap small=Bitmap.createScaledBitmap(skyline,256,64,true);
-                skyline.recycle(); panorama.recycle();
-                city=uploadTexture(small,true);
+                byte[] skyline=read(context,"car/city_reflection.png");
+                city=uploadTexture(BitmapFactory.decodeByteArray(skyline,0,skyline.length),true);
                 // Wheel centres measured from the tire vertex bounds, one per axle and side.
                 JSONObject bodyTemplate=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
                 for(int i=0;i<4;i++) {

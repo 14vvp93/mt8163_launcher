@@ -105,7 +105,6 @@ public final class MainActivity extends Activity {
         media=new MediaWidget(this,mediaPanel);
         mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
         updateCentre();
-        ((android.widget.ImageView)findViewById(R.id.dashboard)).setImageBitmap(DashboardStage.create(getResources()));
         screen.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float density = getResources().getDisplayMetrics().density;
             float scale = Math.min((r - l) / (1280f * density), (b - t) / (720f * density));

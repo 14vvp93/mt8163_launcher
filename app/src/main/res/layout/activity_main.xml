@@ -3,8 +3,8 @@
     android:id="@+id/screen" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@android:color/black">
     <FrameLayout android:id="@+id/design" android:layout_width="1280dp" android:layout_height="720dp">
-        <ImageView android:id="@+id/dashboard" android:layout_width="1280dp" android:layout_height="414dp" android:layout_marginLeft="0dp" android:layout_marginTop="0dp" android:scaleType="fitXY" android:contentDescription="@null" />
-        <ImageView android:id="@+id/telemetry" android:layout_width="1280dp" android:layout_height="85dp" android:layout_marginLeft="0dp" android:layout_marginTop="414dp" android:scaleType="fitXY" android:contentDescription="@null" />
+        <ImageView android:id="@+id/dashboard" android:src="@drawable/dashboard" android:layout_width="1280dp" android:layout_height="414dp" android:layout_marginLeft="0dp" android:layout_marginTop="0dp" android:scaleType="fitXY" android:contentDescription="@null" />
+        <ImageView android:id="@+id/telemetry" android:src="@drawable/telemetry" android:layout_width="1280dp" android:layout_height="85dp" android:layout_marginLeft="0dp" android:layout_marginTop="414dp" android:scaleType="fitXY" android:contentDescription="@null" />
         <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_coolant" android:layout_width="150dp" android:layout_height="52dp"
             android:layout_marginLeft="164dp" android:layout_marginTop="423dp" android:gravity="center"
             android:includeFontPadding="false" android:fontFeatureSettings="tnum"
