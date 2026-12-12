@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
+import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.animation.LinearInterpolator;
@@ -34,7 +35,10 @@ public final class MainActivity extends Activity {
     private GpsSpeed gps;
     private TextView speedUnit;
     private ValueAnimator speedModeAnimation;
-    private float speedTargetAngle=-120f;
+    private float speedTargetAngle=-120f,rpmTargetAngle=-120f;
+    private boolean needleFramePending;
+    private long lastNeedleFrame;
+    private final Choreographer.FrameCallback needleFrame=this::animateNeedles;
     private boolean gpsMode,speedGesture,speedGestureCancelled;
     private float speedDownX,speedDownY;
     private long speedDownTime;
@@ -126,6 +130,7 @@ public final class MainActivity extends Activity {
         for (View needle : new View[]{speedNeedle, rpmNeedle}) {
             needle.setPivotX(12 * density);
             needle.setPivotY(142 * density);
+            needle.setRotation(-120f);
         }
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
@@ -159,7 +164,6 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleSpeedMode(int direction) {
-        float startAngle=speedNeedle.getRotation();
         cancelSpeedModeAnimation();
         gpsMode=!gpsMode;
         getPreferences(MODE_PRIVATE).edit().putBoolean("gps_speed",gpsMode).apply();
@@ -167,11 +171,11 @@ public final class MainActivity extends Activity {
         if(!gpsMode) {
             gps.stop();
             updateSpeed((int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0))));
-            animateSpeedMode(startAngle,direction);
+            animateSpeedMode(direction);
             return;
         }
         updateSpeed(-1);
-        animateSpeedMode(startAngle,direction);
+        animateSpeedMode(direction);
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GPS_PERMISSION);
         } else {
@@ -180,13 +184,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // Animate only an explicit mode switch. The digital reading always
-    // updates immediately, never displays interpolated GPS values.
-    private void animateSpeedMode(float startAngle,int direction) {
+    // Animate the mode label independently; both needles share one frame loop.
+    private void animateSpeedMode(int direction) {
+        scheduleNeedleFrame();
         float offset=-direction*10f*getResources().getDisplayMetrics().density;
         speedUnit.setAlpha(0f);
         speedUnit.setTranslationX(offset);
-        speedNeedle.setRotation(startAngle);
         speedModeAnimation=ValueAnimator.ofFloat(0f,1f);
         speedModeAnimation.setDuration(220);
         speedModeAnimation.setInterpolator(new LinearInterpolator());
@@ -194,7 +197,6 @@ public final class MainActivity extends Activity {
             float t=ease((float)animation.getAnimatedValue());
             speedUnit.setAlpha(t);
             speedUnit.setTranslationX(offset*(1f-t));
-            speedNeedle.setRotation(startAngle+(speedTargetAngle-startAngle)*t);
         });
         speedModeAnimation.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator animation) {
@@ -208,7 +210,6 @@ public final class MainActivity extends Activity {
     private void resetSpeedModePose() {
         speedUnit.setAlpha(1f);
         speedUnit.setTranslationX(0f);
-        speedNeedle.setRotation(speedTargetAngle);
     }
 
     private void cancelSpeedModeAnimation() {
@@ -484,16 +485,51 @@ public final class MainActivity extends Activity {
         // Keep the actual digital reading; only limit the needle to its dial.
         int needleKmh=Math.max(0,Math.min(220,kmh));
         speedTargetAngle=needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f;
-        if(speedModeAnimation==null) speedNeedle.setRotation(speedTargetAngle);
     }
 
     private void updateGauges(int kmh, int rev) {
         updateSpeed(kmh);
         if (rev != previousRpm) {
             rpm.setText(Integer.toString(rev));
-            rpmNeedle.setRotation(-120f + rev * 0.03f);
+            rpmTargetAngle=-120f+rev*0.03f;
             previousRpm = rev;
         }
+        scheduleNeedleFrame();
+    }
+
+    private void scheduleNeedleFrame() {
+        if(!resumed||needleFramePending) return;
+        if(speedNeedle.getRotation()==speedTargetAngle&&rpmNeedle.getRotation()==rpmTargetAngle) {
+            lastNeedleFrame=0L;
+            return;
+        }
+        needleFramePending=true;
+        Choreographer.getInstance().postFrameCallback(needleFrame);
+    }
+
+    private void animateNeedles(long frameTimeNanos) {
+        needleFramePending=false;
+        if(!resumed) return;
+        float dt=lastNeedleFrame==0L?16.67f:Math.min(50f,Math.max(0f,(frameTimeNanos-lastNeedleFrame)*0.000001f));
+        lastNeedleFrame=frameTimeNanos;
+        // Frame-rate independent damping, without overshoot or restarting animations.
+        float blend=(float)-Math.expm1(-dt/85f);
+        moveNeedle(speedNeedle,speedTargetAngle,blend);
+        moveNeedle(rpmNeedle,rpmTargetAngle,blend);
+        scheduleNeedleFrame();
+    }
+
+    private static void moveNeedle(View needle,float target,float blend) {
+        float current=needle.getRotation();
+        if(current==target) return;
+        float next=current+(target-current)*blend;
+        needle.setRotation(Math.abs(target-next)<=0.1f?target:next);
+    }
+
+    private void stopNeedleFrames() {
+        Choreographer.getInstance().removeFrameCallback(needleFrame);
+        needleFramePending=false;
+        lastNeedleFrame=0L;
     }
 
     private void immersive() {
@@ -524,6 +560,7 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(demoTick);
         lastDemoTick=0;
         resumed=false;
+        stopNeedleFrames();
         gps.stop();
         speedGesture=false;
         cancelSpeedModeAnimation();
