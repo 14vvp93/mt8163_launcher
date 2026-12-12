@@ -46,7 +46,7 @@ final class DashboardStage {
     private static final float LABEL_GAP=3f;
     static float speedAngle(float speed) {
         float v=Math.max(0f,Math.min(220f,speed));
-        return v<=100f?-120f+v*1.2f:v-100f;
+        return dialAngle(v,220f);
     }
     static float rpmAngle(float rpm) { return dialAngle(rpm,8000f); }
     private static float dialAngle(float value,float max) {
@@ -170,14 +170,8 @@ final class DashboardStage {
     }
 
     private static void fitSpeedLabels(Paint p,Rect ink,float[] angles) {
-        // Prefer natural proportions; allow at most 5% horizontal correction.
-        for(float size=31f;size>=18f;size-=.5f) {
-            p.setTextSize(size);
-            for(int width=100;width>=95;width--) {
-                p.setTextScaleX(width/100f);
-                if(labelsFit(p,ink,SPEED_LABELS,angles,132f)) return;
-            }
-        }
+        p.setTextScaleX(1f);
+        fitLabels(p,ink,SPEED_LABELS,angles,31f,132f);
     }
 
     private static void fitLabels(Paint p,Rect ink,int[][] labels,float[] angles,float size,float outer) {
