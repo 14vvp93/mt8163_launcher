@@ -69,16 +69,10 @@ final class DashboardStage {
         restore(image,original,1028,10,1127,49,false);
         restore(image,original,1141,11,1235,49,false);
 
-        // Replace the baked Cyrillic speed unit without touching its red separator.
-        restore(image,original,186,264,252,291,true);
-        restore(image,original,1028,264,1090,291,true);
-        for(int[] n:SPEED_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
-        for(int[] n:RPM_LABELS) restore(image,original,n[3],n[4],n[5],n[6],true);
-
-        // Remove the old raster ticks only within the upper scale band.
-        // Preserve the outer chrome surround, lower indicator area and inner ring.
-        cleanTickBand(image,219f);
-        cleanTickBand(image,1059f);
+        // Replace the entire dial face, not individual raster marks.
+        // The original chrome and neon surrounds remain outside this radius.
+        drawDialFace(canvas,219f);
+        drawDialFace(canvas,1059f);
         drawTicks(canvas,219f,false);
         drawTicks(canvas,1059f,true);
         float[] speedAngles=angles(SPEED_LABELS,false);
@@ -91,8 +85,6 @@ final class DashboardStage {
         type.setTextAlign(Paint.Align.LEFT);
         Rect ink=new Rect();
         // Crisp antialiased numerals, without a soft raster shadow.
-        // Slightly condensed speed numerals allow larger glyphs without crowding
-        // the three-digit labels at the top of the dial.
         fitSpeedLabels(type,ink,speedAngles);
         drawLabels(canvas,type,ink,219f,SPEED_LABELS,speedAngles,false,132f);
         type.setTextScaleX(1f);
@@ -104,30 +96,23 @@ final class DashboardStage {
         type.setColor(0xfff5f6f8);
         canvas.drawText("RPM",1059f,284f,type);
     }
-    private static void cleanTickBand(Bitmap image,float cx) {
-        // Interpolate radially across the old tick strip, with a feathered edge.
-        // Sampling inside/outside the strip retains the dial's red ambient glow.
-        int left=(int)cx-152,top=(int)DIAL_Y-152,size=305;
-        int[] pixels=new int[size*size];
-        image.getPixels(pixels,0,size,left,top,size,size);
-        int[] clean=pixels.clone();
-        for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
-            float dx=left+x-cx,dy=top+y-DIAL_Y;
-            float r=(float)Math.hypot(dx,dy);
-            float innerEdge=cx<640f?110f:115f;
-            if(r<innerEdge||r>151f) continue;
-            float a=Math.abs((float)Math.toDegrees(Math.atan2(dx,-dy)));
-            if(a>138f) continue;
-            float sampleRadius=innerEdge-2f;
-            int ix=Math.round(152+dx*sampleRadius/r),iy=Math.round(152+dy*sampleRadius/r);
-            int ox=Math.round(152+dx*152f/r),oy=Math.round(152+dy*152f/r);
-            int inner=darkSample(pixels[iy*size+ix]);
-            int outer=darkSample(pixels[oy*size+ox]);
-            int value=mix(inner,outer,(r-innerEdge)/(151f-innerEdge));
-            float feather=Math.min(1f,Math.min(Math.min(r-innerEdge,151f-r)/2f,(138f-a)/3f));
-            clean[y*size+x]=mix(pixels[y*size+x],value,feather);
-        }
-        image.setPixels(clean,0,size,left,top,size,size);
+    private static void drawDialFace(Canvas canvas,float cx) {
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new RadialGradient(cx,DIAL_Y,150f,
+                new int[]{0xff08090b,0xff030405,0xff080507,0xff230609},
+                new float[]{0f,.58f,.88f,1f},Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx,DIAL_Y,150f,p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.4f);
+        p.setShader(new LinearGradient(cx,DIAL_Y-83f,cx,DIAL_Y+83f,
+                new int[]{0xff9a9da0,0xff28292c,0xff777b80},null,Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx,DIAL_Y,83f,p);
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new LinearGradient(cx-48f,0,cx+48f,0,
+                new int[]{0x00ff2638,0xffed2835,0x00ff2638},null,Shader.TileMode.CLAMP));
+        canvas.drawRect(cx-48f,DIAL_Y+22f,cx+48f,DIAL_Y+24f,p);
+        p.setShader(null);
     }
 
     private static void drawTicks(Canvas canvas,float cx,boolean rpm) {
