@@ -343,7 +343,6 @@ public final class AppsActivity extends Activity {
             View tile=convertView==null?LayoutInflater.from(AppsActivity.this).inflate(R.layout.item_app,parent,false):convertView;
             Entry app=getItem(position);
             if(app==null) return tile;
-            if(convertView==null) tile.setBackground(TileArt.background(getResources()));
             ImageView icon=tile.findViewById(R.id.app_icon);
             TextView label=tile.findViewById(R.id.app_label);
             label.setText(app.label);

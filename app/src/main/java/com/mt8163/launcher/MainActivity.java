@@ -94,7 +94,6 @@ public final class MainActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=31)
             getSplashScreen().setOnExitAnimationListener(view -> view.remove());
         setContentView(R.layout.activity_main);
-        TileArt.installDesktop(this);
         telemetry=new TelemetryWidget(this);
         FrameLayout screen = findViewById(R.id.screen);
         design = findViewById(R.id.design);
