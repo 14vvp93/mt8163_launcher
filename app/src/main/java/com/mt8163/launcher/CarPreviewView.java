@@ -34,7 +34,14 @@ import javax.microedition.khronos.opengles.GL10;
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
     private float lastX, downX, downY;
-    private boolean dragging;
+    private volatile boolean dragging,returning;
+    private long lastDragRequest;
+    private final Runnable dragRender=() -> {
+        if(this.widgetActive&&this.renderResumed) {
+            lastDragRequest=SystemClock.uptimeMillis();
+            requestRender();
+        }
+    };
     private static final long HOME_ROTATE_HOLD=1000L;
     private long homeDownTime;
     private boolean homeHoldEligible,homeMoved,homeRotationUnlocked;
@@ -56,16 +63,19 @@ public final class CarPreviewView extends GLSurfaceView {
             SHARED_STATE.setYaw(t>=1f?CarState.DEFAULT_YAW:returnYaw+returnDelta*eased);
             requestRender();
             if(t<1f) postDelayed(this,frameInterval);
+            else returning=false;
         }
     };
     private final Runnable beginReturn=() -> {
         returnYaw=SHARED_STATE.getYaw();
         returnDelta=CarState.homeDelta(returnYaw);
         if(Math.abs(returnDelta)<.05f) return;
+        returning=true;
         returnStart=SystemClock.elapsedRealtime();
         returnStep.run();
     };
     private void cancelReturn() {
+        returning=false;
         removeCallbacks(beginReturn);
         removeCallbacks(returnStep);
     }
@@ -84,6 +94,7 @@ public final class CarPreviewView extends GLSurfaceView {
         } else {
             cancelReturn();
             removeCallbacks(nextFrame);
+            removeCallbacks(dragRender);
             homeHoldEligible=false; homeRotationUnlocked=false; dragging=false;
         }
     }
@@ -99,6 +110,7 @@ public final class CarPreviewView extends GLSurfaceView {
         cancelReturn();
         homeHoldEligible=false; homeRotationUnlocked=false; dragging=false;
         removeCallbacks(nextFrame);
+        removeCallbacks(dragRender);
         super.onPause();
         removeCallbacks(nextFrame);
     }
@@ -107,7 +119,9 @@ public final class CarPreviewView extends GLSurfaceView {
         super(context, attrs);
         PaintSettings.load(context);
         setEGLContextClientVersion(2);
-        setEGLConfigChooser(CarPreviewView::chooseConfig);
+        // The home surface is small; the standalone editor keeps 4x MSAA.
+        final boolean homeSurface=getId()==R.id.car_demo;
+        setEGLConfigChooser((egl,display)->chooseConfig(egl,display,homeSurface));
         scene = new Scene(context.getApplicationContext());
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
@@ -115,9 +129,9 @@ public final class CarPreviewView extends GLSurfaceView {
         setPreserveEGLContextOnPause(false);
     }
 
-    /** Prefer hardware 4x MSAA, fall back to 2x or no MSAA on MT8163. */
-    private static EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
-        for (int samples : new int[]{4,2,0}) {
+    /** Prefer 2x MSAA on the home widget, 4x in the editor. */
+    private static EGLConfig chooseConfig(EGL10 egl, EGLDisplay display,boolean home) {
+        for (int samples : home?new int[]{2,0,4}:new int[]{4,2,0}) {
             for (int depth : new int[]{24,16}) {
                 int[] spec = {EGL10.EGL_RED_SIZE,8,EGL10.EGL_GREEN_SIZE,8,
                         EGL10.EGL_BLUE_SIZE,8,EGL10.EGL_ALPHA_SIZE,8,EGL10.EGL_DEPTH_SIZE,depth,
@@ -186,6 +200,8 @@ public final class CarPreviewView extends GLSurfaceView {
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 cancelReturn();
+                removeCallbacks(dragRender);
+                lastDragRequest=0L;
                 lastX=downX=event.getX(); downY=event.getY();
                 dragging=false;
                 homeDownTime=event.getEventTime();
@@ -206,10 +222,16 @@ public final class CarPreviewView extends GLSurfaceView {
                 if(!dragging&&moved) dragging=true;
                 if(dragging) {
                     SHARED_STATE.rotate((event.getX()-lastX)*360f/Math.max(1,getWidth()));
-                    requestRender();
+                    // Coalesce rapid touch events to the measured render budget.
+                    long delay=frameInterval-(SystemClock.uptimeMillis()-lastDragRequest);
+                    removeCallbacks(dragRender);
+                    if(delay<=0) dragRender.run();
+                    else postDelayed(dragRender,delay);
                 }
                 lastX=event.getX(); return true;
             case MotionEvent.ACTION_UP:
+                removeCallbacks(dragRender);
+                if(dragging) dragRender.run();
                 if(dragging||homeMoved||(homeMode&&event.getEventTime()-homeDownTime>=HOME_ROTATE_HOLD))
                     scheduleReturn();
                 else { scheduleReturn(); performClick(); }
@@ -220,6 +242,8 @@ public final class CarPreviewView extends GLSurfaceView {
                 homeMoved=true;
                 // fall through: a second pointer cancels the home rotation gesture
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(dragRender);
+                if(dragging) dragRender.run();
                 dragging=false; homeHoldEligible=false; homeRotationUnlocked=false;
                 scheduleReturn(); return true;
             default: return true;
@@ -601,10 +625,14 @@ public final class CarPreviewView extends GLSurfaceView {
         int indicatorCount;
         float[] framePaint;
         boolean previousContinuous;
+        int draws,triangles,statFrames;
+        long statGap,statSubmit,statDraws,statTriangles;
         boolean reflecting;
         boolean projectionDirty=true;
         Group lastDrawGroup;
         Material lastDrawMaterial;
+        final float[] lastColor=new float[4],lastGlow=new float[3];
+        boolean colorValid,glowValid;
         // Courtesy lighting and the one-shot welcome are renderer-only.
         // They never write to the shared vehicle/CANBUS lamp state.
         float cabinLight, parkingWelcome, headWelcome, neonLevel=1f;
@@ -615,7 +643,9 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean wasMoving;
         int program, position, normal, uv, matrixUniform, modelUniform,
             colorUniform, glowUniform, metalUniform, roughUniform, coatUniform,
-            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, reflectionUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, indicatorPointsUniform, indicatorCountUniform, texture, studio, city;
+            textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, indicatorPointsUniform, indicatorCountUniform, texture, studio, city;
+        int reflectionProgram,reflectionMatrix,reflectionModel,reflectionColor,
+                reflectionGlow,reflectionPaint,reflectionNeon;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
@@ -626,17 +656,20 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glGetIntegerv(0x80A9,samples,0); // GL_SAMPLES
             android.util.Log.i("CarPreview","Actual MSAA samples: "+samples[0]);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
-            program=GLES20.glCreateProgram();
-            int vs, fs;
             try {
-                vs=shader(GLES20.GL_VERTEX_SHADER,new String(read(context,"car/car.vert"),"UTF-8"));
-                fs=shader(GLES20.GL_FRAGMENT_SHADER,new String(read(context,"car/car.frag"),"UTF-8"));
+                String vs=new String(read(context,"car/car.vert"),"UTF-8");
+                String fs=new String(read(context,"car/car.frag"),"UTF-8");
+                program=linkProgram(vs,(homeMode?"#define HOME_VIEW 1\n":"")+fs);
+                if(homeMode) {
+                    reflectionProgram=linkProgram(vs,new String(read(context,"car/car_reflection.frag"),"UTF-8"));
+                    reflectionMatrix=GLES20.glGetUniformLocation(reflectionProgram,"uMvp");
+                    reflectionModel=GLES20.glGetUniformLocation(reflectionProgram,"uModel");
+                    reflectionColor=GLES20.glGetUniformLocation(reflectionProgram,"uColor");
+                    reflectionGlow=GLES20.glGetUniformLocation(reflectionProgram,"uGlow");
+                    reflectionPaint=GLES20.glGetUniformLocation(reflectionProgram,"uBodyPaint");
+                    reflectionNeon=GLES20.glGetUniformLocation(reflectionProgram,"uNeonLevel");
+                }
             } catch(Exception e) { throw new IllegalStateException("Cannot load car shaders",e); }
-            GLES20.glAttachShader(program,vs); GLES20.glAttachShader(program,fs); GLES20.glLinkProgram(program);
-            int[] status=new int[1];
-            GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,status,0);
-            if(status[0]==0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
-            GLES20.glDeleteShader(vs); GLES20.glDeleteShader(fs);
             position=GLES20.glGetAttribLocation(program,"aPosition");
             normal=GLES20.glGetAttribLocation(program,"aNormal");
             uv=GLES20.glGetAttribLocation(program,"aUv");
@@ -646,7 +679,7 @@ public final class CarPreviewView extends GLSurfaceView {
             texturedUniform=uniform("uTextured"); coatUniform=uniform("uCoat");
             haloUniform=uniform("uHalo"); paintUniform=uniform("uBodyPaint"); glassUniform=uniform("uWindowGlass"); shadowUniform=uniform("uGroundShadow"); cabinUniform=uniform("uCabin");
             shadowWheelsUniform=uniform("uShadowWheels");
-            reflectionUniform=uniform("uReflection"); cityUniform=uniform("uCity");
+            cityUniform=uniform("uCity");
             cabinLightUniform=uniform("uCabinLight"); neonLevelUniform=uniform("uNeonLevel");
             opticsUniform=uniform("uOptics");
             indicatorPointsUniform=uniform("uIndicatorPoints[0]");
@@ -654,6 +687,8 @@ public final class CarPreviewView extends GLSurfaceView {
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); indicatorSources.clear(); hatch=null; groundShadow=null;
             try {
                 Glb g=new Glb(modelData(context),homeMode);
+                JSONObject metadata=g.json.optJSONObject("extras");
+                if(metadata!=null) android.util.Log.i("CarPreview","Prepared LOD: "+metadata.optJSONObject("homeLOD"));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
                 JSONObject panels=settings.getJSONObject("panels"), lights=settings.getJSONObject("lights");
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
@@ -701,7 +736,12 @@ public final class CarPreviewView extends GLSurfaceView {
                     if(group.panel==CarState.Panel.TRUNK) hatch=group;
                     JSONArray kids=node.getJSONArray("children");
                     for(int k=0;k<kids.length();k++) {
-                        JSONObject mesh=meshes.getJSONObject(nodes.getJSONObject(kids.getInt(k)).getInt("mesh"));
+                        JSONObject child=nodes.getJSONObject(kids.getInt(k));
+                        int meshId=child.getInt("mesh");
+                        JSONObject extra=child.optJSONObject("extras");
+                        if(homeMode&&extra!=null) meshId=extra.optInt("homeMesh",meshId);
+                        if(meshId<0) continue;
+                        JSONObject mesh=meshes.getJSONObject(meshId);
                         JSONArray primitives=mesh.getJSONArray("primitives");
                         for(int j=0;j<primitives.length();j++) {
                             JSONObject p=primitives.getJSONObject(j); Material m=mats[p.getInt("material")];
@@ -757,13 +797,26 @@ public final class CarPreviewView extends GLSurfaceView {
                     Material rod=new Material(new JSONObject("{\"name\":\"strutRod\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.55,0.58,1],\"metallicFactor\":0.85,\"roughnessFactor\":0.19}}"),lights,null);
                     for(int i=0;i<4;i++) struts[i]=cylinder(new Group(bodyNode,panels),i%2==0?barrel:rod,i%2==0?.0095f:.004f);
                 }
+                batchOpaque();
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
                 GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,0);
+                // All texture units and sampler bindings survive for this EGL context.
+                GLES20.glUseProgram(program);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
+                GLES20.glUniform1i(textureUniform,0);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,studio);
+                GLES20.glUniform1i(studioUniform,1);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE2);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,city);
+                GLES20.glUniform1i(cityUniform,2);
             } catch(Exception e) { throw new IllegalStateException("Cannot load Mazda GLB",e); }
             projectionDirty=true;
             previousFrame=0;
             wasMoving=false;
             previousContinuous=false;
+            resetStats();
             pacer.reset(); frameInterval=33;
             cabinLight=state.areCabinDoorsOpen()?1f:0f;
             int error=GLES20.glGetError();
@@ -773,6 +826,42 @@ public final class CarPreviewView extends GLSurfaceView {
             android.util.Log.i("CarPreview","GL ready in "+(SystemClock.elapsedRealtime()-loadStart)
                     +" ms; home="+homeMode+"; reflection triangles omitted="+saved);
         }
+        private void batchOpaque() {
+            // Keep opaque batches with the same transform and material together.
+            // Transparent meshes keep their existing depth-sorted order.
+            java.util.LinkedHashMap<Group,java.util.LinkedHashMap<Material,List<Mesh>>> batches=new java.util.LinkedHashMap<>();
+            for(Mesh mesh:opaque)
+                batches.computeIfAbsent(mesh.group,k->new java.util.LinkedHashMap<>())
+                        .computeIfAbsent(mesh.material,k->new ArrayList<>()).add(mesh);
+            opaque.clear();
+            for(java.util.Map<Material,List<Mesh>> group:batches.values())
+                for(List<Mesh> batch:group.values()) opaque.addAll(batch);
+        }
+
+        private void resetStats() {
+            statFrames=0;
+            statGap=statSubmit=statDraws=statTriangles=0L;
+        }
+
+        private void sampleStats(long gap,long submit) {
+            if(gap<=0||gap>250) { resetStats(); return; }
+            statFrames++;
+            statGap+=gap; statSubmit+=submit; statDraws+=draws; statTriangles+=triangles;
+            if(statGap>=2000L) {
+                android.util.Log.i("CarPreview",String.format(java.util.Locale.ROOT,
+                        "home=%b FPS=%.1f frame=%.1fms submit=%.1fms draws=%d tris=%d budget=%dms",
+                        homeMode,1000.0*statFrames/statGap,(double)statGap/statFrames,
+                        (double)statSubmit/statFrames,statDraws/statFrames,statTriangles/statFrames,frameInterval));
+                resetStats();
+            }
+        }
+
+        private void resetDrawCache() {
+            lastDrawGroup=null;
+            lastDrawMaterial=null;
+            colorValid=glowValid=false;
+        }
+
         private void buildOpticHalos(Group group,JSONObject lights) throws Exception {
             for(java.util.Map.Entry<String,OpticBounds[]> entry:group.optics.entrySet()) {
                 OpticBounds[] sections=entry.getValue();
@@ -989,23 +1078,14 @@ public final class CarPreviewView extends GLSurfaceView {
             float dt=previousFrame==0||!wasMoving?0f:Math.min(.45f,(now-previousFrame)/1000f);
             previousFrame=now;
             boolean moving=updateLighting(now,dt);
-            GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
+            draws=triangles=0;
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             GLES20.glUseProgram(program);
             GLES20.glUniform1f(cabinLightUniform,cabinLight);
             GLES20.glUniform1f(neonLevelUniform,neonLevel);
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,texture);
-            GLES20.glUniform1i(textureUniform,0);
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,studio);
-            GLES20.glUniform1i(studioUniform,1);
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE2);
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,city);
-            GLES20.glUniform1i(cityUniform,2);
-            GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal); GLES20.glEnableVertexAttribArray(uv);
-            lastDrawGroup=null;
-            lastDrawMaterial=null;
+            GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal);
+            if(!homeMode) GLES20.glEnableVertexAttribArray(uv);
+            resetDrawCache();
             boolean transformsChanged=projectionDirty;
             for(Group g:groups) {
                 if(g.panel!=null) {
@@ -1037,6 +1117,7 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true);
             if(homeMode) {
                 drawWetReflection(now);
+                GLES20.glEnableVertexAttribArray(uv);
                 drawGroundShadow(now);
             }
             for(Mesh mesh:opaque) draw(mesh,now);
@@ -1065,13 +1146,15 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             long end=SystemClock.elapsedRealtime();
             boolean continuous=moving||speed>0;
-            if(continuous) {
-                // Learn only from consecutive animated frames, never idle gaps.
-                if(previousContinuous) pacer.sample(end-now,frameGap);
-                frameInterval=pacer.interval();
-                postDelayed(nextFrame,Math.max(1L,frameInterval-(end-now)));
-            } else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(end));
-            previousContinuous=continuous;
+            boolean animated=continuous||dragging||returning;
+            if(animated&&previousContinuous) {
+                pacer.sample(end-now,frameGap);
+                sampleStats(frameGap,end-now);
+            } else resetStats();
+            frameInterval=pacer.interval();
+            if(continuous) postDelayed(nextFrame,Math.max(1L,frameInterval-(end-now)));
+            else if(state.isBlinking()) postDelayed(nextFrame,state.nextBlinkDelay(end));
+            previousContinuous=animated;
         }
         // Ground-plane, depth-tested mirror of the existing exterior. No FBO,
         // extra geometry, blur texture or readback. Premultiplied output is
@@ -1095,16 +1178,16 @@ public final class CarPreviewView extends GLSurfaceView {
         }
         private void drawWetReflection(long now) {
             reflecting=true;
-            GLES20.glUniform1f(reflectionUniform,1f);
+            GLES20.glUseProgram(reflectionProgram);
+            GLES20.glUniform1f(reflectionNeon,neonLevel);
             for(Mesh mesh:opaque)
                 if(mesh.material.cabin==0f && mesh.reflectionCount>0 && mesh.canReflect()) draw(mesh,now);
             // Windows are above the short ground-reflection fade distance.
             // Do not submit their geometry again.
             reflecting=false;
             // The main pass uses different MVPs and the full material uniforms.
-            lastDrawGroup=null;
-            lastDrawMaterial=null;
-            GLES20.glUniform1f(reflectionUniform,0f);
+            resetDrawCache();
+            GLES20.glUseProgram(program);
             GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
         }
 
@@ -1121,8 +1204,8 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             if(mat.halo && !lampOn && welcome<.003f) return;
             if(lastDrawGroup!=m.group) {
-                GLES20.glUniformMatrix4fv(matrixUniform,1,false,reflecting?m.group.mirrorMvp:m.group.mvp,0);
-                GLES20.glUniformMatrix4fv(modelUniform,1,false,m.group.model,0);
+                GLES20.glUniformMatrix4fv(reflecting?reflectionMatrix:matrixUniform,1,false,reflecting?m.group.mirrorMvp:m.group.mvp,0);
+                GLES20.glUniformMatrix4fv(reflecting?reflectionModel:modelUniform,1,false,m.group.model,0);
                 lastDrawGroup=m.group;
             }
             float[] override=mat.bodyPaint?framePaint:null;
@@ -1139,14 +1222,21 @@ public final class CarPreviewView extends GLSurfaceView {
                 color=welcomeColor;
                 glow=welcomeGlow;
             }
-            GLES20.glUniform4fv(colorUniform,1,color,0);
-            GLES20.glUniform3fv(glowUniform,1,glow,0);
-            // Identical immutable material parameters need not be resent.
-            // Dynamic color and glow above are still evaluated for every mesh.
+            if(!colorValid||!java.util.Arrays.equals(lastColor,color)) {
+                GLES20.glUniform4fv(reflecting?reflectionColor:colorUniform,1,color,0);
+                System.arraycopy(color,0,lastColor,0,4);
+                colorValid=true;
+            }
+            if(!glowValid||!java.util.Arrays.equals(lastGlow,glow)) {
+                GLES20.glUniform3fv(reflecting?reflectionGlow:glowUniform,1,glow,0);
+                System.arraycopy(glow,0,lastGlow,0,3);
+                glowValid=true;
+            }
             if(lastDrawMaterial!=mat) {
-                GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
-                GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
-                if(!reflecting) {
+                if(reflecting) GLES20.glUniform1f(reflectionPaint,mat.bodyPaint?1f:0f);
+                else {
+                    GLES20.glUniform1f(paintUniform,mat.bodyPaint?1f:0f);
+                    GLES20.glUniform1f(glassUniform,mat.windowGlass?1f:0f);
                     GLES20.glUniform1f(shadowUniform,"GROUND_SHADOW".equals(mat.name)?1f:0f);
                     GLES20.glUniform1f(haloUniform,mat.halo?1f:0f);
                     GLES20.glUniform1f(cabinUniform,mat.cabin);
@@ -1161,9 +1251,12 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,m.vbo);
             GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,32,0);
             GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,32,12);
-            GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,32,24);
+            if(!reflecting) GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,32,24);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,reflecting?m.reflectionIbo:m.ibo);
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES,reflecting?m.reflectionCount:m.count,GLES20.GL_UNSIGNED_SHORT,0);
+            int indexCount=reflecting?m.reflectionCount:m.count;
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES,indexCount,GLES20.GL_UNSIGNED_SHORT,0);
+            draws++;
+            triangles+=indexCount/3;
         }
         private boolean lit(String name,long now) {
             switch(name) {
@@ -1181,6 +1274,22 @@ public final class CarPreviewView extends GLSurfaceView {
                 default: return false;
             }
         }
+    }
+    private static int linkProgram(String vertex,String fragment) {
+        int program=GLES20.glCreateProgram();
+        int vs=shader(GLES20.GL_VERTEX_SHADER,vertex);
+        int fs=shader(GLES20.GL_FRAGMENT_SHADER,fragment);
+        GLES20.glAttachShader(program,vs); GLES20.glAttachShader(program,fs);
+        // Both shaders use the same locations for position and normal.
+        GLES20.glBindAttribLocation(program,0,"aPosition");
+        GLES20.glBindAttribLocation(program,1,"aNormal");
+        GLES20.glBindAttribLocation(program,2,"aUv");
+        GLES20.glLinkProgram(program);
+        int[] status=new int[1];
+        GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,status,0);
+        if(status[0]==0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
+        GLES20.glDeleteShader(vs); GLES20.glDeleteShader(fs);
+        return program;
     }
     private static int shader(int type,String source) {
         int id=GLES20.glCreateShader(type);

@@ -22,7 +22,6 @@ uniform vec4 uShadowWheels;
 uniform float uCabin;
 uniform float uCabinLight;
 uniform float uNeonLevel;
-uniform float uReflection;
 uniform sampler2D uCity;
 
 vec2 studioUv(vec3 dir) {
@@ -122,23 +121,6 @@ vec3 indicatorSpill(vec3 pos,vec3 n,vec3 ray,float glass) {
 }
 
 void main() {
-    if (uReflection > 0.5) {
-        // Real inverted geometry, visible only near ground contact. No fake
-        // full-height compressed duplicate, and no striped colour overlay.
-        float h=max(0.0,vPos.y);
-        float r2=dot(vPos.xz/vec2(2.38,3.25),vPos.xz/vec2(2.38,3.25));
-        float fade=(1.0-smoothstep(0.045,0.48,h))*
-                   (1.0-smoothstep(0.64,1.0,r2));
-        if(fade<0.008) discard;
-        vec3 n=normalize(vNormal);
-        float key=max(0.0,dot(n,vec3(-0.35,0.80,0.48)));
-        vec3 col=sqrt(max(uColor.rgb,vec3(0.0)))*(0.45+0.32*key);
-        col+=vec3(0.11,0.014,0.018)*uBodyPaint*uNeonLevel*abs(n.z);
-        col+=min(uGlow,vec3(1.0))*0.40;
-        float alpha=0.27*fade;
-        gl_FragColor=vec4(clamp(col,0.0,1.0)*alpha,alpha);
-        return;
-    }
     if (uGroundShadow > 0.5) {
         vec2 p=vUv*2.0-1.0;
         vec2 local=p*vec2(2.48,1.18);
@@ -190,22 +172,37 @@ void main() {
     if(uCabin>0.5 && uCabin<1.5) {
         c.rgb=vec3(0.0085,0.009,0.0095);
         if(vUv.x>0.5) {
+#ifdef HOME_VIEW
+            float weave=1.0;
+#else
             vec3 cell=abs(fract(vLocal*42.0)-0.5);
             float weave=1.0+0.16*(cell.x+cell.y+cell.z-0.75);
+#endif
             c.rgb=vec3(0.009,0.011,0.019)*weave;
         }
     } else if(uCabin>4.5) {
         // Black door cloth with fine, muted red warp threads, fixed to the
         // moving door in local coordinates (no additional texture).
+#ifdef HOME_VIEW
+        float thread=0.35;
+        float cross=0.66;
+#else
         float thread=smoothstep(0.52,0.88,0.5+0.5*cos(vLocal.x*345.575));
         float cross=0.66+0.34*cos(vLocal.y*414.69);
+#endif
         c.rgb=vec3(0.007,0.008,0.009)+vec3(0.028,0.0015,0.0025)*thread*cross;
     } else if(uCabin>1.5 && uCabin<2.5) {
+#ifdef HOME_VIEW
+        c.rgb=vec3(0.009,0.010,0.011);
+#else
         vec3 cell=abs(fract(vLocal*35.0)-0.5);
         c.rgb=vec3(0.009,0.010,0.011)*(1.0+0.13*(cell.x+cell.y+cell.z-0.75));
+#endif
     } else if(uCabin>3.5) {
+#ifndef HOME_VIEW
         vec3 grain=abs(fract(vLocal*29.0)-0.5);
         c.rgb*=1.0+0.075*(grain.x+grain.y+grain.z-0.75);
+#endif
     }
     vec3 n=normalize(vNormal);
     vec3 v=normalize(vec3(0.0,0.6555,7.0));

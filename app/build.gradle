@@ -21,8 +21,10 @@ android {
 }
 def modelParts = fileTree('src/main/modelPartsV8') { include 'mazda_bk.gz.part*' }
 def generatedModel = layout.buildDirectory.file('generated/mazdaAssets/car/mazda_bk.glb')
+def renderPrep = rootProject.file('tools/mazda_bk/prepare_render_model.py')
 def assembleMazda = tasks.register('assembleMazdaModel') {
     inputs.files(modelParts)
+    inputs.file(renderPrep)
     outputs.file(generatedModel)
     doLast {
         def parts = modelParts.files.sort { it.name }
@@ -30,6 +32,8 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
         def output = generatedModel.get().asFile
         output.parentFile.mkdirs()
         def archive = new File(temporaryDir, 'mazda_bk.glb.gz')
+        def original = new File(temporaryDir, 'mazda_original.glb')
+        def prepared = new File(temporaryDir, 'mazda_prepared.glb')
         archive.withOutputStream { stream -> parts.each { part ->
             part.withInputStream { input -> stream << input }
         } }
@@ -37,7 +41,7 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
         def digest = java.security.MessageDigest.getInstance('SHA-256')
         archive.withInputStream { input ->
             new java.util.zip.GZIPInputStream(input).withCloseable { unzip ->
-                output.withOutputStream { stream ->
+                original.withOutputStream { stream ->
                     def hashing = new java.security.DigestOutputStream(stream, digest)
                     hashing << unzip
                     hashing.flush()
@@ -46,9 +50,11 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
         }
         def actual = digest.digest().encodeHex().toString()
         if (actual != '5a4975992b9eb595e3f298db4e9457f52a94413055692a2be9a8783ef5951c2f') {
-            output.delete()
             throw new GradleException('V8 Mazda GLB checksum mismatch')
         }
+        // Precompute the small-screen LOD once on the build host, not on MT8163.
+        project.exec { commandLine 'python3', renderPrep.absolutePath, original.absolutePath, prepared.absolutePath }
+        java.nio.file.Files.copy(prepared.toPath(), output.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
 tasks.named('preBuild').configure { dependsOn assembleMazda }
