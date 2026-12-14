@@ -545,6 +545,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed=true;
+        car.setPreserveEGLContextOnPause(true);
         if(gpsMode) gps.start();
         updateCentre();
         immersive();
@@ -570,9 +571,14 @@ public final class MainActivity extends Activity {
     }
 
     private void open(Intent intent) {
+        // Do not retain a second full model while opening the standalone 3D editor.
+        boolean editor=intent.getComponent()!=null
+                &&CarPreviewActivity.class.getName().equals(intent.getComponent().getClassName());
+        if(editor) car.setPreserveEGLContextOnPause(false);
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException e) {
+            if(editor) car.setPreserveEGLContextOnPause(true);
             Toast.makeText(this, R.string.app_unavailable, Toast.LENGTH_SHORT).show();
         }
     }

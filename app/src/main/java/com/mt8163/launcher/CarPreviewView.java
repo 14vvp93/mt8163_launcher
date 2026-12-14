@@ -111,7 +111,7 @@ public final class CarPreviewView extends GLSurfaceView {
         scene = new Scene(context.getApplicationContext());
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
-        // Release EGL on real Activity pause; widget switches do not pause it.
+        // Standalone editor releases GL resources on pause.
         setPreserveEGLContextOnPause(false);
     }
 
@@ -143,6 +143,8 @@ public final class CarPreviewView extends GLSurfaceView {
 
     void setHomeMode() {
         homeMode=true;
+        // Keep uploaded model between the launcher and ordinary application screens.
+        setPreserveEGLContextOnPause(true);
         // Transparent, premultiplied RGBA surface above the original dashboard artwork.
         setZOrderOnTop(true);
         getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
@@ -354,6 +356,7 @@ public final class CarPreviewView extends GLSurfaceView {
         final Group group;
         final Material material;
         final int vbo, ibo, count;
+        final int reflectionIbo, reflectionCount;
         final float[] center=new float[4], worldCenter=new float[4];
         float depth;
         // Conservative local bounds for reflection rejection. Geometry is unchanged.
@@ -366,6 +369,9 @@ public final class CarPreviewView extends GLSurfaceView {
             return !(y>=.50f);
         }
         Mesh(Group group,Material mat,FloatBuffer data,ShortBuffer indices,float[] c) {
+            this(group,mat,data,indices,c,false);
+        }
+        Mesh(Group group,Material mat,FloatBuffer data,ShortBuffer indices,float[] c,boolean trimReflection) {
             this.group=group; material=mat; count=indices.remaining();
             System.arraycopy(c,0,center,0,3); center[3]=1;
             float lx=Float.POSITIVE_INFINITY,ly=lx,lz=lx;
@@ -383,6 +389,42 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,data.remaining()*4,data,GLES20.GL_STATIC_DRAW);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,ibo);
             GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER,count*2,indices,GLES20.GL_STATIC_DRAW);
+
+            // Rigid body groups rotate only around Y. Triangles entirely above
+            // the reflection shader's 0.48 m cutoff can never contribute.
+            // Preserve all crossing triangles and the complete main-pass mesh.
+            int kept=count, reflected=ibo;
+            if(trimReflection && group.panel==null && !group.wheel
+                    && !mat.blend && !mat.halo && mat.cabin==0f && count%3==0) {
+                kept=0;
+                int start=indices.position(), vertexStart=data.position();
+                float cutoff=.50f-group.pivot[1];
+                for(int i=0;i<count;i+=3)
+                    if(reflectTriangle(data,indices,vertexStart,start+i,cutoff)) kept+=3;
+                if(kept>0 && kept<=count*3L/4L) {
+                    ShortBuffer filtered=ByteBuffer.allocateDirect(kept*2)
+                            .order(ByteOrder.nativeOrder()).asShortBuffer();
+                    for(int i=0;i<count;i+=3) {
+                        int j=start+i;
+                        if(reflectTriangle(data,indices,vertexStart,j,cutoff))
+                            filtered.put(indices.get(j)).put(indices.get(j+1)).put(indices.get(j+2));
+                    }
+                    filtered.flip();
+                    int[] extra=new int[1];
+                    GLES20.glGenBuffers(1,extra,0);
+                    reflected=extra[0];
+                    GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,reflected);
+                    GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER,kept*2,filtered,GLES20.GL_STATIC_DRAW);
+                } else if(kept>0) kept=count;
+            }
+            reflectionIbo=reflected;
+            reflectionCount=kept;
+        }
+
+        private static boolean reflectTriangle(FloatBuffer v,ShortBuffer ix,int base,int i,float cutoff) {
+            return v.get(base+(ix.get(i)&65535)*8+1)<cutoff
+                    ||v.get(base+(ix.get(i+1)&65535)*8+1)<cutoff
+                    ||v.get(base+(ix.get(i+2)&65535)*8+1)<cutoff;
         }
     }
 
@@ -414,8 +456,10 @@ public final class CarPreviewView extends GLSurfaceView {
         final JSONObject json;
         final ByteBuffer data;
         final int bin;
+        final boolean trimReflection;
         private ByteBuffer vertexScratch,indexScratch;
-        Glb(ByteBuffer bytes) throws Exception {
+        Glb(ByteBuffer bytes,boolean trimReflection) throws Exception {
+            this.trimReflection=trimReflection;
             data=bytes.order(ByteOrder.LITTLE_ENDIAN);
             if(data.limit()<28 || data.getInt(0)!=0x46546c67 || data.getInt(4)!=2
                     || data.getInt(8)!=data.limit() || data.getInt(16)!=0x4e4f534a)
@@ -532,7 +576,7 @@ public final class CarPreviewView extends GLSurfaceView {
                 else vertices.put(uv<0?0:f(uv+i*8)).put(uv<0?0:f(uv+i*8+4));
             }
             vertices.flip();
-            return new Mesh(group,mat,vertices,indices,center);
+            return new Mesh(group,mat,vertices,indices,center,trimReflection);
         }
     }
 
@@ -575,6 +619,7 @@ public final class CarPreviewView extends GLSurfaceView {
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+            long loadStart=SystemClock.elapsedRealtime();
             GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             int[] samples=new int[1];
@@ -608,7 +653,7 @@ public final class CarPreviewView extends GLSurfaceView {
             indicatorCountUniform=uniform("uIndicatorCount");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); indicatorSources.clear(); hatch=null; groundShadow=null;
             try {
-                Glb g=new Glb(modelData(context));
+                Glb g=new Glb(modelData(context),homeMode);
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
                 JSONObject panels=settings.getJSONObject("panels"), lights=settings.getJSONObject("lights");
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
@@ -723,6 +768,10 @@ public final class CarPreviewView extends GLSurfaceView {
             cabinLight=state.areCabinDoorsOpen()?1f:0f;
             int error=GLES20.glGetError();
             if(error!=GLES20.GL_NO_ERROR) throw new IllegalStateException("GL initialization error "+error);
+            long saved=0;
+            for(Mesh mesh:opaque) if(mesh.material.cabin==0f) saved+=(mesh.count-mesh.reflectionCount)/3;
+            android.util.Log.i("CarPreview","GL ready in "+(SystemClock.elapsedRealtime()-loadStart)
+                    +" ms; home="+homeMode+"; reflection triangles omitted="+saved);
         }
         private void buildOpticHalos(Group group,JSONObject lights) throws Exception {
             for(java.util.Map.Entry<String,OpticBounds[]> entry:group.optics.entrySet()) {
@@ -1048,7 +1097,7 @@ public final class CarPreviewView extends GLSurfaceView {
             reflecting=true;
             GLES20.glUniform1f(reflectionUniform,1f);
             for(Mesh mesh:opaque)
-                if(mesh.material.cabin==0f && mesh.canReflect()) draw(mesh,now);
+                if(mesh.material.cabin==0f && mesh.reflectionCount>0 && mesh.canReflect()) draw(mesh,now);
             // Windows are above the short ground-reflection fade distance.
             // Do not submit their geometry again.
             reflecting=false;
@@ -1113,8 +1162,8 @@ public final class CarPreviewView extends GLSurfaceView {
             GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,32,0);
             GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,32,12);
             GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,32,24);
-            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,m.ibo);
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES,m.count,GLES20.GL_UNSIGNED_SHORT,0);
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER,reflecting?m.reflectionIbo:m.ibo);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES,reflecting?m.reflectionCount:m.count,GLES20.GL_UNSIGNED_SHORT,0);
         }
         private boolean lit(String name,long now) {
             switch(name) {
