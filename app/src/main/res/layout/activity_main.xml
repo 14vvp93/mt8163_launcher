@@ -54,6 +54,14 @@
             android:textColor="#FFF5F6F8" android:textSize="23dp" android:maxLines="1"
             android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="1.2"
             android:text="KM/H"/>
+        <TextView android:id="@+id/rpm_unit"
+            android:layout_width="120dp" android:layout_height="27dp"
+            android:layout_marginLeft="999dp" android:layout_marginTop="264dp"
+            android:gravity="center" android:includeFontPadding="false"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
+            android:textColor="#FFF5F6F8" android:textSize="23dp" android:maxLines="1"
+            android:shadowColor="#CC000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="1.2"
+            android:text="@string/rpm_unit"/>
         <ImageView android:id="@+id/indicator_high_beam" android:layout_width="46dp" android:layout_height="32dp"
             android:layout_marginLeft="196dp" android:layout_marginTop="331dp"
             android:src="@drawable/ic_high_beam" android:scaleType="fitCenter" android:visibility="invisible"

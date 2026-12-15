@@ -11,4 +11,5 @@
     <string name="demo">DEMO</string>
     <string name="app_unavailable">Застосунок недоступний</string>
     <string name="apps_empty">Програм не знайдено</string>
+    <string name="rpm_unit">RPM</string>
 </resources>
