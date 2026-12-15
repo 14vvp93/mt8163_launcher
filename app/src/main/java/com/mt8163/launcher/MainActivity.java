@@ -1,6 +1,5 @@
 package com.mt8163.launcher;
 
-import android.app.Activity;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.animation.Animator;
@@ -26,7 +25,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ThemeActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", new Locale("uk", "UA"));
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
@@ -153,7 +152,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.navigation).setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))));
         findViewById(R.id.music).setOnClickListener(v -> open(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)));
         findViewById(R.id.apps).setOnClickListener(v -> open(new Intent(this, AppsActivity.class)));
-        findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
+        findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(this, LauncherSettingsActivity.class)));
         immersive();
         // Warm once in the worker after the home layout has been created.
         AppMenuCache.get(this).warm();

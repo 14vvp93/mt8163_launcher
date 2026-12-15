@@ -12,4 +12,10 @@
     <string name="app_unavailable">Застосунок недоступний</string>
     <string name="apps_empty">Програм не знайдено</string>
     <string name="rpm_unit">RPM</string>
+    <string name="launcher_settings">Налаштування лаунчера</string>
+    <string name="appearance">Оформлення</string>
+    <string name="theme_dark">Темна тема</string>
+    <string name="theme_light">Світла тема</string>
+    <string name="system_settings">Системні налаштування Android</string>
+    <string name="settings_back">Назад</string>
 </resources>

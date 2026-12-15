@@ -1,6 +1,5 @@
 package com.mt8163.launcher;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.CompoundButton;
@@ -10,7 +9,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import java.util.Locale;
 
-public final class CarPreviewActivity extends Activity {
+public final class CarPreviewActivity extends ThemeActivity {
     private CarPreviewView car;
     private boolean syncing, syncingPaint;
     private SeekBar hue,saturation,value;

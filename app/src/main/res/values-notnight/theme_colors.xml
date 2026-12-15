@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="screen_background">#E1E5EB</color>
+    <color name="main_text">#202630</color>
+    <color name="telemetry_text">#202630</color>
+    <color name="unit_text">#303742</color>
+    <color name="gauge_shadow">#00FFFFFF</color>
+    <color name="footer_text">#CC303742</color>
+    <color name="apps_text">#202630</color>
+    <color name="apps_muted">#515966</color>
+    <color name="page_indicator">#C61C36</color>
+    <color name="sidebar_divider">#88949EAC</color>
+    <color name="media_placeholder">#454D59</color>
+    <color name="media_secondary">#49515D</color>
+    <color name="media_time">#39414C</color>
+    <color name="car_background">#E1E5EB</color>
+    <color name="car_controls">#F1F3F6</color>
+    <color name="car_muted">#515966</color>
+    <color name="car_slider_label">#454D59</color>
+    <color name="spectrum_label">#515966</color>
+    <color name="spectrum_baseline">#B0B7C1</color>
+    <color name="spectrum_peak">#A81C32</color>
+    <color name="launcher_accent">#C61C36</color>
+</resources>

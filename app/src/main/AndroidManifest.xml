@@ -11,6 +11,7 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <activity android:name=".LauncherSettingsActivity" android:exported="false" android:screenOrientation="landscape"/>
         <activity android:name=".AppsActivity" android:exported="false" android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
         <activity android:name=".CarPreviewActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".MainActivity" android:theme="@style/LauncherTheme" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/apps_background" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <Button android:id="@+id/settings_back" android:layout_width="112dp" android:layout_height="56dp"
+                android:background="@drawable/apps_sidebar_item" android:text="@string/settings_back"
+                android:textColor="@color/main_text" android:textAllCaps="false" android:textSize="18sp"/>
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:gravity="center" android:text="@string/launcher_settings" android:textColor="@color/main_text"
+                android:textSize="28sp" android:textStyle="bold|italic"/>
+            <Space android:layout_width="112dp" android:layout_height="1dp"/>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:layout_marginBottom="12dp" android:text="@string/appearance"
+            android:textColor="@color/main_text" android:textSize="22sp" android:textStyle="bold|italic"/>
+        <RadioGroup android:id="@+id/theme_options" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:saveEnabled="false">
+            <RadioButton android:id="@+id/theme_dark" android:layout_width="0dp" android:layout_height="72dp"
+                android:layout_weight="1" android:layout_marginRight="8dp" android:padding="12dp"
+                android:background="@drawable/apps_sidebar_item" android:text="@string/theme_dark"
+                android:textColor="@color/main_text" android:textSize="22sp" android:saveEnabled="false"/>
+            <RadioButton android:id="@+id/theme_light" android:layout_width="0dp" android:layout_height="72dp"
+                android:layout_weight="1" android:layout_marginLeft="8dp" android:padding="12dp"
+                android:background="@drawable/apps_sidebar_item" android:text="@string/theme_light"
+                android:textColor="@color/main_text" android:textSize="22sp" android:saveEnabled="false"/>
+        </RadioGroup>
+        <Button android:id="@+id/system_settings" android:layout_width="match_parent" android:layout_height="64dp"
+            android:layout_marginTop="24dp" android:background="@drawable/apps_sidebar_item"
+            android:text="@string/system_settings" android:textColor="@color/main_text"
+            android:textAllCaps="false" android:textSize="20sp"/>
+    </LinearLayout>
+</ScrollView>

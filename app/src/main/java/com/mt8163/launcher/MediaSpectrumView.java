@@ -151,7 +151,7 @@ public final class MediaSpectrumView extends View {
         float w=getWidth(),h=getHeight();
         if(!permitted()||unavailable) {
             paint.setShader(null);
-            paint.setColor(0xffaeb0ba);
+            paint.setColor(getContext().getColor(R.color.spectrum_label));
             paint.setTextSize(12*getResources().getDisplayMetrics().density);
             paint.setTypeface(LauncherTypography.ITALIC);
             paint.setTextAlign(Paint.Align.CENTER);
@@ -161,7 +161,7 @@ public final class MediaSpectrumView extends View {
         }
         float cell=w/bars.length,base=h-2f,room=Math.max(1f,h-5f);
         paint.setShader(null);
-        paint.setColor(0xff343039);
+        paint.setColor(getContext().getColor(R.color.spectrum_baseline));
         c.drawRect(0,base,w,base+1f,paint);
         paint.setShader(gradient);
         for(int i=0;i<bars.length;i++) {
@@ -170,7 +170,7 @@ public final class MediaSpectrumView extends View {
             c.drawRoundRect(x,base-bh,x+cell*.64f,base,cell*.12f,cell*.12f,paint);
         }
         paint.setShader(null);
-        paint.setColor(0xfff5c8cf);
+        paint.setColor(getContext().getColor(R.color.spectrum_peak));
         for(int i=0;i<bars.length;i++) if(peaks[i]>.06f) {
             float x=i*cell+cell*.18f,y=base-peaks[i]*room;
             c.drawRect(x,y,x+cell*.64f,y+1.3f,paint);

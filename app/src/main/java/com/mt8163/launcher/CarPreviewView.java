@@ -33,6 +33,7 @@ import javax.microedition.khronos.opengles.GL10;
 /** V8 restored original exterior and optics; GLES2 reflections and soft light halos. */
 public final class CarPreviewView extends GLSurfaceView {
     private final Scene scene;
+    private final boolean lightTheme;
     private float lastX, downX, downY;
     private volatile boolean dragging,returning;
     private long lastDragRequest;
@@ -117,6 +118,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     public CarPreviewView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        lightTheme=ThemeActivity.isLight(context);
         PaintSettings.load(context);
         setEGLContextClientVersion(2);
         // The home surface is small; the standalone editor keeps 4x MSAA.
@@ -647,9 +649,15 @@ public final class CarPreviewView extends GLSurfaceView {
             }
         }
 
+        private void clearBackground() {
+            if(homeMode) GLES20.glClearColor(0f,0f,0f,0f);
+            else if(lightTheme) GLES20.glClearColor(.88f,.90f,.92f,1f);
+            else GLES20.glClearColor(.035f,.035f,.045f,1f);
+        }
+
         private void initializeScene() {
             long loadStart=SystemClock.elapsedRealtime();
-            GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
+            clearBackground();
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             int[] samples=new int[1];
             GLES20.glGetIntegerv(0x80A9,samples,0); // GL_SAMPLES
@@ -966,7 +974,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
         @Override public void onDrawFrame(GL10 gl) {
             if(!ready) {
-                GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
+                clearBackground();
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
                 return;
             }

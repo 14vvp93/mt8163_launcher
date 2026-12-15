@@ -8,7 +8,7 @@
         android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="18dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
-            android:text="@string/apps" android:textSize="22sp" android:textColor="#F5F5F5"
+            android:text="@string/apps" android:textSize="22sp" android:textColor="@color/apps_text"
             android:gravity="center" android:layout_marginBottom="16dp" />
         <TextView android:id="@+id/apps_settings" android:layout_width="match_parent" android:layout_height="88dp"
             android:background="@drawable/apps_sidebar_item" android:clickable="true" android:focusable="true"
@@ -16,11 +16,11 @@
             android:drawableTop="@drawable/ic_apps_settings" android:drawablePadding="5dp"
             android:paddingTop="12dp" android:paddingBottom="12dp" android:paddingLeft="4dp" android:paddingRight="4dp"
             android:gravity="center" android:text="@string/settings" android:textSize="16sp"
-            android:textColor="#F5F5F5" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/apps_text" android:maxLines="1" android:ellipsize="end"
             android:includeFontPadding="false" android:autoSizeTextType="uniform"
             android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp"/>
     </LinearLayout>
-    <View android:layout_width="1dp" android:layout_height="match_parent" android:background="#66535A66"
+    <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/sidebar_divider"
         android:importantForAccessibility="no"/>
     <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
         <FrameLayout android:id="@+id/apps_pages" android:layout_width="match_parent"
@@ -28,11 +28,11 @@
         <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
             android:id="@+id/apps_empty" android:layout_width="match_parent" android:layout_height="match_parent"
             android:layout_marginBottom="28dp" android:gravity="center" android:text="@string/apps_empty"
-            android:textColor="#BFC0C8" android:textSize="18sp" android:visibility="gone"/>
+            android:textColor="@color/apps_muted" android:textSize="18sp" android:visibility="gone"/>
         <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
             android:id="@+id/apps_pages_indicator" android:layout_width="match_parent"
             android:layout_height="28dp" android:layout_gravity="bottom" android:gravity="center"
-            android:textColor="#FFFF5367" android:textSize="13sp" android:includeFontPadding="false"
+            android:textColor="@color/page_indicator" android:textSize="13sp" android:includeFontPadding="false"
             android:visibility="invisible"/>
     </FrameLayout>
 </LinearLayout>

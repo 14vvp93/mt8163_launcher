@@ -3,7 +3,6 @@ package com.mt8163.launcher;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.app.Activity;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
@@ -26,7 +25,7 @@ import java.util.List;
 import java.util.Collections;
 import com.mt8163.launcher.AppMenuCache.Entry;
 
-public final class AppsActivity extends Activity {
+public final class AppsActivity extends ThemeActivity {
     private List<Entry> all=Collections.emptyList();
     private AppMenuCache cache;
     private TextView empty,indicator;
@@ -49,7 +48,7 @@ public final class AppsActivity extends Activity {
         int width=dp(getResources().getConfiguration().screenWidthDp)
                 -getResources().getDimensionPixelSize(R.dimen.apps_sidebar_width)-dp(1);
         columns=columnsForWidth(width);
-        findViewById(R.id.apps_settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
+        findViewById(R.id.apps_settings).setOnClickListener(v -> open(new Intent(this, LauncherSettingsActivity.class)));
         tileHeight=dp(112);
         iconSize=Math.round(tileHeight*.43f);
         perPage=columns*ROWS;
