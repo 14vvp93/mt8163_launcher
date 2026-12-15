@@ -8,7 +8,7 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 64
+        versionCode 65
         versionName '0.1.0'
     }
     // mmap the original model directly from the installed APK.
@@ -17,7 +17,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/lightThemeRes'))
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/mazdaAssets'))
 }
 def modelParts = fileTree('src/main/modelPartsV8') { include 'mazda_bk.gz.part*' }
@@ -61,22 +60,3 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
     }
 }
 tasks.named('preBuild').configure { dependsOn assembleMazda }
-
-// Generate static light PNGs on the build host; Android never recolors images at runtime.
-def lightThemeScript = rootProject.file('tools/prepare_light_theme.py')
-def darkArt = file('src/main/res/drawable-nodpi')
-def lightArt = layout.buildDirectory.dir('generated/lightThemeRes')
-def generateLightTheme = tasks.register('generateLightTheme') {
-    inputs.file(lightThemeScript)
-    inputs.files(fileTree(darkArt) {
-        include 'dashboard.png', 'telemetry.png', 'footer.webp', 'button_*.png', 'tile_*.png'
-    })
-    outputs.dir(lightArt)
-    doLast {
-        project.exec {
-            commandLine(System.getenv('LIGHT_THEME_PYTHON') ?: 'python3',
-                    lightThemeScript.absolutePath, darkArt.absolutePath, lightArt.get().asFile.absolutePath)
-        }
-    }
-}
-tasks.named('preBuild').configure { dependsOn generateLightTheme }

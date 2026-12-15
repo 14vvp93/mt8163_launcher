@@ -28,13 +28,13 @@ import java.util.Locale;
 public final class MainActivity extends ThemeActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", new Locale("uk", "UA"));
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy", new Locale("uk", "UA"));
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEEE, dd MMMM", new Locale("uk", "UA"));
     private View speedNeedle, rpmNeedle;
     private static final int GPS_PERMISSION=61;
     private GpsSpeed gps;
     private TextView speedUnit;
     private ValueAnimator speedModeAnimation;
-    private float speedTargetAngle=-120f,rpmTargetAngle=-120f;
+    private float speedTargetAngle=-125f,rpmTargetAngle=-125f;
     private boolean needleFramePending;
     private long lastNeedleFrame;
     private final Choreographer.FrameCallback needleFrame=this::animateNeedles;
@@ -124,18 +124,18 @@ public final class MainActivity extends ThemeActivity {
             // SurfaceView stays outside the scaled design so its physical surface matches its viewport.
             float unit=density*scale;
             FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)car.getLayoutParams();
-            p.width=Math.max(1,Math.round(580*unit)); p.height=Math.max(1,Math.round(268*unit));
-            p.leftMargin=Math.round(design.getTranslationX()+350*unit);
-            p.topMargin=Math.round(design.getTranslationY()+146*unit);
+            p.width=Math.max(1,Math.round(550*unit)); p.height=Math.max(1,Math.round(270*unit));
+            p.leftMargin=Math.round(design.getTranslationX()+365*unit);
+            p.topMargin=Math.round(design.getTranslationY()+174*unit);
             car.setLayoutParams(p);
         });
         speedNeedle = findViewById(R.id.speed_needle);
         rpmNeedle = findViewById(R.id.rpm_needle);
         float density = getResources().getDisplayMetrics().density;
         for (View needle : new View[]{speedNeedle, rpmNeedle}) {
-            needle.setPivotX(12 * density);
-            needle.setPivotY(142 * density);
-            needle.setRotation(-120f);
+            needle.setPivotX(11 * density);
+            needle.setPivotY(150 * density);
+            needle.setRotation(-125f);
         }
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
@@ -167,7 +167,7 @@ public final class MainActivity extends ThemeActivity {
     }
 
     private void updateSpeedModeLabel() {
-        speedUnit.setText(gpsMode?"GPS":"KM/H");
+        speedUnit.setText(gpsMode?"GPS":getString(R.string.misto_speed_unit));
         speed.setContentDescription(gpsMode?"Швидкість за GPS":"Демонстраційна швидкість");
         previousSpeed=Integer.MIN_VALUE;
         previousSatellites=Integer.MIN_VALUE;
@@ -263,8 +263,8 @@ public final class MainActivity extends ThemeActivity {
         float x=(event.getRawX()-touchLocation[0])/unit;
         float y=(event.getRawY()-touchLocation[1])/unit;
         // The left dial only; no overlap with the centre widget or telemetry.
-        float dx=(x-219f)/150f,dy=(y-235f)/160f;
-        return x<350f&&dx*dx+dy*dy<=1f;
+        float dx=(x-191f)/180f,dy=(y-269f)/180f;
+        return x<365f&&dx*dx+dy*dy<=1f;
     }
 
     // Route horizontal gestures only in the central widget viewport.
@@ -357,7 +357,7 @@ public final class MainActivity extends ThemeActivity {
         float unit=getResources().getDisplayMetrics().density*design.getScaleX();
         float x=(event.getRawX()-touchLocation[0])/unit;
         float y=(event.getRawY()-touchLocation[1])/unit;
-        return x>=350f&&x<=930f&&y>=146f&&y<=414f;
+        return x>=365f&&x<=915f&&y>=174f&&y<=444f;
     }
 
     private boolean insideSeek(MotionEvent event) {
@@ -413,7 +413,7 @@ public final class MainActivity extends ThemeActivity {
         // SurfaceView on Android 9 follows translation/scale but not reliable alpha.
         // Shrink its surface enough that even the shifted bounds stay within the centre.
         boolean gl=widget==car;
-        float unit=gl?car.getWidth()/580f:getResources().getDisplayMetrics().density;
+        float unit=gl?car.getWidth()/550f:getResources().getDisplayMetrics().density;
         widget.setTranslationX(direction*24f*unit*amount);
         float scale=1f-(gl?.10f:.06f)*amount;
         widget.setScaleX(scale);
@@ -513,16 +513,17 @@ public final class MainActivity extends ThemeActivity {
         speed.setText(kmh<0?"—":Integer.toString(kmh));
         // Keep the actual digital reading; only limit the needle to its dial.
         int needleKmh=Math.max(0,Math.min(220,kmh));
-        speedTargetAngle=needleKmh<=100?-120f+needleKmh*1.2f:(needleKmh-100)*1.05f;
+        speedTargetAngle=-125f+needleKmh*(250f/220f);
     }
 
     private void updateGauges(int kmh, int rev) {
         updateSpeed(kmh);
-        if (rev != previousRpm) {
-            rpm.setText(rev<0?"—":Integer.toString(rev));
-            rpmTargetAngle=-120f+Math.max(0,Math.min(8000,rev))*0.03f;
-            previousRpm = rev;
+        int tenths=rev<0?-1:Math.round(rev/100f);
+        if(tenths!=previousRpm) {
+            rpm.setText(tenths<0?"—":(tenths/10)+"."+(tenths%10));
+            previousRpm=tenths;
         }
+        rpmTargetAngle=-125f+Math.max(0,Math.min(8000,rev))*(250f/8000f);
         scheduleNeedleFrame();
     }
 

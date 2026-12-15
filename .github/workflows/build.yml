@@ -84,12 +84,6 @@ jobs:
           COMMIT="$(git rev-parse --short=7 HEAD)"
           echo "apk=mt8163_launcher_${VERSION_NAME}_${COMMIT}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Set up light theme artwork generator
-        run: |
-          python3 -m venv "$RUNNER_TEMP/light-theme"
-          "$RUNNER_TEMP/light-theme/bin/python" -m pip install Pillow==11.3.0
-          echo "LIGHT_THEME_PYTHON=$RUNNER_TEMP/light-theme/bin/python" >> "$GITHUB_ENV"
-
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
 

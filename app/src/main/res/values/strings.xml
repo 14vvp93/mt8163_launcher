@@ -31,4 +31,12 @@
     <string name="theme_auto_hint">Автоматично — за системним режимом Android.</string>
     <string name="theme_preview_dark">Місто — темна</string>
     <string name="theme_preview_light">Місто — світла</string>
+    <string name="misto_speed_unit">КМ/ГОД</string>
+    <string name="misto_rpm_unit">RPM ×1000</string>
+    <string name="misto_coolant">Темп. двигуна</string>
+    <string name="misto_voltage">Напруга</string>
+    <string name="misto_range">Запас ходу</string>
+    <string name="misto_outside">Зовн. темп.</string>
+    <string name="media_shuffle_label">Випадковий порядок</string>
+    <string name="media_repeat_label">Повтор</string>
 </resources>

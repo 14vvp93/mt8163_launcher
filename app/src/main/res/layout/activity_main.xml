@@ -3,102 +3,140 @@
     android:id="@+id/screen" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@color/screen_background">
     <FrameLayout android:id="@+id/design" android:layout_width="1280dp" android:layout_height="720dp">
-        <ImageView android:id="@+id/dashboard" android:src="@drawable/misto_dashboard" android:layout_width="1280dp" android:layout_height="414dp" android:layout_marginLeft="0dp" android:layout_marginTop="0dp" android:scaleType="fitXY" android:contentDescription="@null" />
-        <ImageView android:id="@+id/telemetry" android:src="@drawable/telemetry" android:layout_width="1280dp" android:layout_height="85dp" android:layout_marginLeft="0dp" android:layout_marginTop="414dp" android:scaleType="fitXY" android:contentDescription="@null" />
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_coolant" android:layout_width="150dp" android:layout_height="52dp"
-            android:layout_marginLeft="164dp" android:layout_marginTop="423dp" android:gravity="center"
-            android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="@color/telemetry_text" android:textSize="34dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="26dp" android:autoSizeMaxTextSize="34dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— °C"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_voltage" android:layout_width="150dp" android:layout_height="52dp"
-            android:layout_marginLeft="469dp" android:layout_marginTop="423dp" android:gravity="center"
-            android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="@color/telemetry_text" android:textSize="34dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="26dp" android:autoSizeMaxTextSize="34dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— V"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_range" android:layout_width="150dp" android:layout_height="52dp"
-            android:layout_marginLeft="775dp" android:layout_marginTop="423dp" android:gravity="center"
-            android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="@color/telemetry_text" android:textSize="34dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="26dp" android:autoSizeMaxTextSize="34dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— км"/>
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:id="@+id/telemetry_outside" android:layout_width="140dp" android:layout_height="52dp"
-            android:layout_marginLeft="1081dp" android:layout_marginTop="423dp" android:gravity="center"
-            android:includeFontPadding="false" android:fontFeatureSettings="tnum"
-            android:textColor="@color/telemetry_text" android:textSize="34dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="26dp" android:autoSizeMaxTextSize="34dp" android:autoSizeStepGranularity="1dp" android:maxLines="1" android:text="— °C"/>
-        <TextView style="@style/DesktopTile" android:id="@+id/phone"
-            android:layout_marginLeft="8dp" android:background="@drawable/button_phone_state"
-            android:text="@string/phone" />
-        <TextView style="@style/DesktopTile" android:id="@+id/bluetooth"
-            android:layout_marginLeft="220dp" android:background="@drawable/button_bluetooth_state"
-            android:text="@string/bluetooth" />
-        <TextView style="@style/DesktopTile" android:id="@+id/navigation"
-            android:layout_marginLeft="432dp" android:background="@drawable/button_navigation_state"
-            android:text="@string/navigation" />
-        <TextView style="@style/DesktopTile" android:id="@+id/music"
-            android:layout_marginLeft="644dp" android:background="@drawable/button_music_state"
-            android:text="@string/music" />
-        <TextView style="@style/DesktopTile" android:id="@+id/apps"
-            android:layout_marginLeft="856dp" android:background="@drawable/button_apps_state"
-            android:text="@string/apps" />
-        <TextView style="@style/DesktopTile" android:id="@+id/settings"
-            android:layout_marginLeft="1068dp" android:background="@drawable/button_settings_state"
-            android:text="@string/settings" />
-        <ImageView android:id="@+id/footer" android:layout_width="1280dp" android:layout_height="60dp" android:layout_marginLeft="0dp" android:layout_marginTop="660dp" android:src="@drawable/misto_footer" android:scaleType="fitXY" android:contentDescription="@null" />
-        <com.mt8163.launcher.CenteredTextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:id="@+id/clock" android:layout_width="240dp" android:layout_height="56dp" android:layout_gravity="top|center_horizontal" android:layout_marginTop="57dp" android:gravity="center" android:includeFontPadding="false" android:textSize="59dp" android:textColor="@color/main_text" android:fontFeatureSettings="tnum" android:maxLines="1" />
-        <com.mt8163.launcher.CenteredTextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:id="@+id/date" android:layout_width="320dp" android:layout_height="40dp" android:layout_gravity="top|center_horizontal" android:layout_marginTop="8dp" android:gravity="center" android:includeFontPadding="false" android:textSize="25dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp" android:autoSizeMaxTextSize="25dp" android:autoSizeStepGranularity="1dp" android:textColor="@color/main_text" android:maxLines="1" />
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:id="@+id/speed" android:layout_width="154dp" android:layout_height="53dp" android:layout_marginLeft="142dp" android:layout_marginTop="184dp" android:gravity="center" android:includeFontPadding="false" android:textSize="49dp" android:textColor="@color/main_text" android:shadowColor="@color/gauge_shadow" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
-        <TextView android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:id="@+id/rpm" android:layout_width="164dp" android:layout_height="53dp" android:layout_marginLeft="977dp" android:layout_marginTop="184dp" android:gravity="center" android:includeFontPadding="false" android:textSize="47dp" android:textColor="@color/main_text" android:shadowColor="@color/gauge_shadow" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="2" android:fontFeatureSettings="tnum" android:maxLines="1" />
-        <com.mt8163.launcher.CenteredTextView android:id="@+id/speed_unit"
-            android:layout_width="120dp" android:layout_height="27dp"
-            android:layout_marginLeft="159dp" android:layout_marginTop="248dp"
-            android:gravity="center" android:includeFontPadding="false"
-            android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
-            android:textColor="@color/unit_text" android:textSize="23dp" android:maxLines="1"
-            android:shadowColor="@color/gauge_shadow" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="1.2"
-            android:text="KM/H"/>
-        <TextView android:id="@+id/rpm_unit"
-            android:layout_width="120dp" android:layout_height="27dp"
-            android:layout_marginLeft="999dp" android:layout_marginTop="248dp"
-            android:gravity="center" android:includeFontPadding="false"
-            android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
-            android:textColor="@color/unit_text" android:textSize="23dp" android:maxLines="1"
-            android:shadowColor="@color/gauge_shadow" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="1.2"
-            android:text="@string/rpm_unit"/>
-        <ImageView android:id="@+id/indicator_parking" android:layout_width="40dp" android:layout_height="28dp"
-            android:layout_marginLeft="153dp" android:layout_marginTop="296dp"
-            android:src="@drawable/ic_parking" android:scaleType="fitCenter" android:visibility="invisible"
-            android:contentDescription="@string/lamp_parking"/>
-        <ImageView android:id="@+id/indicator_high_beam" android:layout_width="40dp" android:layout_height="28dp"
-            android:layout_marginLeft="199dp" android:layout_marginTop="296dp"
-            android:src="@drawable/ic_high_beam" android:scaleType="fitCenter" android:visibility="invisible"
-            android:contentDescription="@string/lamp_high"/>
-        <ImageView android:id="@+id/indicator_rear_fog" android:layout_width="40dp" android:layout_height="28dp"
-            android:layout_marginLeft="245dp" android:layout_marginTop="296dp"
-            android:src="@drawable/ic_rear_fog" android:scaleType="fitCenter" android:visibility="invisible"
-            android:contentDescription="@string/lamp_rear_fog"/>
-        <ImageView android:id="@+id/indicator_turn_left" android:layout_width="40dp" android:layout_height="28dp"
-            android:layout_marginLeft="1010dp" android:layout_marginTop="296dp"
-            android:src="@drawable/ic_turn_left" android:scaleType="fitCenter" android:visibility="invisible"
-            android:contentDescription="@string/turn_left"/>
-        <ImageView android:id="@+id/indicator_turn_right" android:layout_width="40dp" android:layout_height="28dp"
-            android:layout_marginLeft="1068dp" android:layout_marginTop="296dp"
-            android:src="@drawable/ic_turn_right" android:scaleType="fitCenter" android:visibility="invisible"
-            android:contentDescription="@string/turn_right"/>
-        <ImageView android:id="@+id/speed_needle" android:layout_width="24dp" android:layout_height="142dp" android:layout_marginLeft="207dp" android:layout_marginTop="93dp" android:src="@drawable/needle" android:scaleType="fitXY" android:contentDescription="@null" />
-        <ImageView android:id="@+id/rpm_needle" android:layout_width="24dp" android:layout_height="142dp" android:layout_marginLeft="1047dp" android:layout_marginTop="93dp" android:src="@drawable/needle" android:scaleType="fitXY" android:contentDescription="@null" />
+        <ImageView android:id="@+id/dashboard" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:src="@drawable/misto_scene" android:scaleType="fitXY" android:contentDescription="@null"/>
+        <TextView android:id="@+id/date" android:layout_width="500dp" android:layout_height="48dp" android:layout_marginLeft="390dp" android:layout_marginTop="5dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/main_text"
+            android:textSize="30dp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20dp" android:autoSizeMaxTextSize="30dp" android:autoSizeStepGranularity="1dp"/>
+        <TextView android:id="@+id/clock" android:layout_width="340dp" android:layout_height="60dp" android:layout_marginLeft="470dp" android:layout_marginTop="70dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/main_text"
+            android:textSize="58dp" android:fontFeatureSettings="tnum"/>
         <LinearLayout android:id="@+id/gps_satellites" android:layout_width="wrap_content"
-            android:layout_height="28dp" android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="115dp" android:orientation="horizontal" android:gravity="center"
+            android:layout_height="30dp" android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="135dp" android:orientation="horizontal" android:gravity="center"
             android:visibility="invisible" android:contentDescription="@string/gps_satellites_label">
             <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_gps_satellite"
                 android:scaleType="fitCenter" android:contentDescription="@null"/>
-            <TextView android:id="@+id/gps_satellite_count" android:layout_width="wrap_content" android:layout_height="match_parent"
-                android:layout_marginLeft="7dp" android:minWidth="26dp" android:gravity="center" android:includeFontPadding="false"
-                android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:fontFeatureSettings="tnum"
-                android:textColor="@color/main_text" android:textSize="22dp" android:text="—"/>
+            <TextView android:id="@+id/gps_satellite_count" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:layout_marginLeft="7dp" android:minWidth="26dp"
+                android:gravity="center" android:includeFontPadding="false" android:fontFamily="@string/launcher_font_family"
+                android:textStyle="bold|italic" android:textColor="@color/main_text" android:textSize="22dp" android:text="—"/>
         </LinearLayout>
+        <TextView android:id="@+id/speed" android:layout_width="164dp" android:layout_height="55dp" android:layout_marginLeft="109dp" android:layout_marginTop="272dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/main_text"
+            android:textSize="50dp" android:text="—" android:fontFeatureSettings="tnum"/>
+        <TextView android:id="@+id/rpm" android:layout_width="164dp" android:layout_height="55dp" android:layout_marginLeft="1018dp" android:layout_marginTop="272dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/main_text"
+            android:textSize="50dp" android:text="—" android:fontFeatureSettings="tnum"/>
+        <TextView android:id="@+id/speed_unit" android:layout_width="160dp" android:layout_height="25dp" android:layout_marginLeft="111dp" android:layout_marginTop="327dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/unit_text"
+            android:textSize="21dp" android:text="@string/misto_speed_unit" />
+        <TextView android:id="@+id/rpm_unit" android:layout_width="170dp" android:layout_height="25dp" android:layout_marginLeft="1015dp" android:layout_marginTop="327dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/unit_text"
+            android:textSize="21dp" android:text="@string/misto_rpm_unit" />
+        <ImageView android:id="@+id/indicator_parking" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginLeft="124dp" android:layout_marginTop="367dp"
+            android:src="@drawable/ic_parking" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="@string/lamp_parking"/>
+        <ImageView android:id="@+id/indicator_high_beam" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginLeft="171dp" android:layout_marginTop="367dp"
+            android:src="@drawable/ic_high_beam" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="@string/lamp_high"/>
+        <ImageView android:id="@+id/indicator_rear_fog" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginLeft="218dp" android:layout_marginTop="367dp"
+            android:src="@drawable/ic_rear_fog" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="@string/lamp_rear_fog"/>
+        <ImageView android:id="@+id/indicator_turn_left" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginLeft="1044dp" android:layout_marginTop="367dp"
+            android:src="@drawable/ic_turn_left" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="@string/turn_left"/>
+        <ImageView android:id="@+id/indicator_turn_right" android:layout_width="40dp" android:layout_height="28dp" android:layout_marginLeft="1116dp" android:layout_marginTop="367dp"
+            android:src="@drawable/ic_turn_right" android:scaleType="fitCenter" android:visibility="invisible"
+            android:contentDescription="@string/turn_right"/>
+        <TextView android:layout_width="137dp" android:layout_height="26dp" android:layout_marginLeft="322dp" android:layout_marginTop="469dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="18dp" android:text="@string/misto_coolant" />
+        <TextView android:id="@+id/telemetry_coolant" android:layout_width="137dp" android:layout_height="36dp" android:layout_marginLeft="322dp" android:layout_marginTop="495dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="27dp" android:text="— °C" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20dp" android:autoSizeMaxTextSize="27dp" android:autoSizeStepGranularity="1dp"/>
+        <TextView android:layout_width="115dp" android:layout_height="26dp" android:layout_marginLeft="535dp" android:layout_marginTop="469dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="18dp" android:text="@string/misto_voltage" />
+        <TextView android:id="@+id/telemetry_voltage" android:layout_width="115dp" android:layout_height="36dp" android:layout_marginLeft="535dp" android:layout_marginTop="495dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="27dp" android:text="— V" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20dp" android:autoSizeMaxTextSize="27dp" android:autoSizeStepGranularity="1dp"/>
+        <TextView android:layout_width="132dp" android:layout_height="26dp" android:layout_marginLeft="718dp" android:layout_marginTop="469dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="18dp" android:text="@string/misto_range" />
+        <TextView android:id="@+id/telemetry_range" android:layout_width="132dp" android:layout_height="36dp" android:layout_marginLeft="718dp" android:layout_marginTop="495dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="27dp" android:text="— км" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20dp" android:autoSizeMaxTextSize="27dp" android:autoSizeStepGranularity="1dp"/>
+        <TextView android:layout_width="132dp" android:layout_height="26dp" android:layout_marginLeft="920dp" android:layout_marginTop="469dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="18dp" android:text="@string/misto_outside" />
+        <TextView android:id="@+id/telemetry_outside" android:layout_width="132dp" android:layout_height="36dp" android:layout_marginLeft="920dp" android:layout_marginTop="495dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:gravity="center"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/telemetry_text"
+            android:textSize="27dp" android:text="— °C" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="20dp" android:autoSizeMaxTextSize="27dp" android:autoSizeStepGranularity="1dp"/>
+        <TextView android:id="@+id/phone" android:layout_width="205dp" android:layout_height="108dp" android:layout_marginLeft="11dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/phone" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
+        <TextView android:id="@+id/bluetooth" android:layout_width="204dp" android:layout_height="108dp" android:layout_marginLeft="222dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/bluetooth" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
+        <TextView android:id="@+id/navigation" android:layout_width="204dp" android:layout_height="108dp" android:layout_marginLeft="431dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/navigation" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
+        <TextView android:id="@+id/music" android:layout_width="204dp" android:layout_height="108dp" android:layout_marginLeft="637dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/music" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
+        <TextView android:id="@+id/apps" android:layout_width="204dp" android:layout_height="108dp" android:layout_marginLeft="842dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/apps" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
+        <TextView android:id="@+id/settings" android:layout_width="216dp" android:layout_height="108dp" android:layout_marginLeft="1047dp" android:layout_marginTop="562dp"
+            android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
+            android:gravity="bottom|center_horizontal" android:paddingBottom="12dp" android:includeFontPadding="false"
+            android:text="@string/settings" android:textColor="@color/main_text" android:textSize="24dp"
+            android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18dp"
+            android:autoSizeMaxTextSize="24dp" android:autoSizeStepGranularity="1dp" android:clickable="true"
+            android:focusable="true" android:background="@drawable/misto_touch"/>
         <include android:id="@+id/media_panel" layout="@layout/widget_media"
-            android:layout_width="500dp" android:layout_height="224dp"
-            android:layout_marginLeft="390dp" android:layout_marginTop="157dp"
-            android:visibility="gone" />
+            android:layout_width="530dp" android:layout_height="252dp" android:layout_marginLeft="375dp" android:layout_marginTop="182dp" android:visibility="gone"/>
+        <ImageView android:id="@+id/speed_needle" android:layout_width="22dp" android:layout_height="150dp" android:layout_marginLeft="180dp" android:layout_marginTop="102dp"
+            android:src="@drawable/misto_needle" android:scaleType="fitXY" android:contentDescription="@null"/>
+        <ImageView android:id="@+id/rpm_needle" android:layout_width="22dp" android:layout_height="150dp" android:layout_marginLeft="1089dp" android:layout_marginTop="102dp"
+            android:src="@drawable/misto_needle" android:scaleType="fitXY" android:contentDescription="@null"/>
     </FrameLayout>
     <com.mt8163.launcher.CarPreviewView android:id="@+id/car_demo"
         android:layout_width="1dp" android:layout_height="1dp" android:clickable="true"
-        android:focusable="true" android:contentDescription="3D Mazda; натисніть для тестового режиму" />
+        android:focusable="true" android:contentDescription="3D Mazda; натисніть для тестового режиму"/>
 </FrameLayout>

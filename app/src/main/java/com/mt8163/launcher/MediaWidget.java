@@ -30,7 +30,7 @@ final class MediaWidget {
     private final ComponentName listener;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final TextView title,artist,time,total;
-    private final ImageView previous,play,next;
+    private final ImageView previous,play,next,shuffle,repeat;
     private final MediaSpectrumView spectrum;
     private final GradientDrawable coverRim;
     private String coverKey;
@@ -70,6 +70,7 @@ final class MediaWidget {
         title=root.findViewById(R.id.media_title); artist=root.findViewById(R.id.media_artist);
         previous=root.findViewById(R.id.media_previous); play=root.findViewById(R.id.media_play);
         next=root.findViewById(R.id.media_next); time=root.findViewById(R.id.media_time);
+        shuffle=root.findViewById(R.id.media_shuffle); repeat=root.findViewById(R.id.media_repeat);
         total=root.findViewById(R.id.media_total);
         spectrum=root.findViewById(R.id.media_spectrum);
         View coverFrame=root.findViewById(R.id.media_cover_frame);
@@ -81,6 +82,8 @@ final class MediaWidget {
         previous.setOnClickListener(v -> command(0));
         play.setOnClickListener(v -> command(1));
         next.setOnClickListener(v -> command(2));
+        shuffle.setOnClickListener(v -> customCommand(true));
+        repeat.setOnClickListener(v -> customCommand(false));
         root.findViewById(R.id.media_cover_frame).setOnClickListener(v -> openPlayer());
         root.findViewById(R.id.media_cover_frame).setContentDescription("Відкрити музичний застосунок");
         seek.setMax(1000);
@@ -199,6 +202,8 @@ final class MediaWidget {
         enable(previous,supports(PlaybackState.ACTION_SKIP_TO_PREVIOUS));
         enable(next,supports(PlaybackState.ACTION_SKIP_TO_NEXT));
         enable(play,supports(PlaybackState.ACTION_PLAY_PAUSE|(playing(state)?PlaybackState.ACTION_PAUSE:PlaybackState.ACTION_PLAY)));
+        enable(shuffle,customAction(state,true)!=null);
+        enable(repeat,customAction(state,false)!=null);
         seek.setEnabled(duration>0&&supports(PlaybackState.ACTION_SEEK_TO));
         progress(state);
     }
@@ -270,6 +275,26 @@ final class MediaWidget {
 
     private static void text(TextView view,String value) {
         if(!value.contentEquals(view.getText())) view.setText(value);
+    }
+
+    // Android 9 MediaSession exposes optional shuffle/repeat as player-defined custom actions.
+    // Do not invent playback state or dispatch unsupported commands.
+    private static PlaybackState.CustomAction customAction(PlaybackState state,boolean shuffle) {
+        if(state==null||state.getCustomActions()==null) return null;
+        for(PlaybackState.CustomAction action:state.getCustomActions()) {
+            String name=(action.getAction()+" "+action.getName()).toLowerCase(java.util.Locale.ROOT);
+            if(shuffle?(name.contains("shuffle")||name.contains("випадков")):
+                    (name.contains("repeat")||name.contains("повтор"))) return action;
+        }
+        return null;
+    }
+
+    private void customCommand(boolean shuffle) {
+        if(controller==null) return;
+        PlaybackState.CustomAction action=customAction(controller.getPlaybackState(),shuffle);
+        if(action==null) return;
+        try { controller.getTransportControls().sendCustomAction(action,null); }
+        catch(RuntimeException unavailable) { discover(); }
     }
 
     private void command(int action) {

@@ -31,7 +31,7 @@ public final class AppsActivity extends ThemeActivity {
     private TextView empty,indicator;
     private final Runnable cacheChanged=this::showCached;
     private Pager pager;
-    private static final int ROWS=3;
+    private static final int ROWS=4;
     private int columns, tileHeight,iconSize,perPage,page;
     private float density;
     private final GridView[] grids=new GridView[3];
@@ -48,6 +48,7 @@ public final class AppsActivity extends ThemeActivity {
         int width=dp(getResources().getConfiguration().screenWidthDp)
                 -getResources().getDimensionPixelSize(R.dimen.apps_sidebar_width)-dp(1);
         columns=columnsForWidth(width);
+        findViewById(R.id.apps_home).setOnClickListener(v -> finish());
         findViewById(R.id.apps_settings).setOnClickListener(v -> open(new Intent(this, LauncherSettingsActivity.class)));
         tileHeight=dp(112);
         iconSize=Math.round(tileHeight*.43f);
@@ -96,7 +97,7 @@ public final class AppsActivity extends ThemeActivity {
 
     private int dp(float value) { return Math.round(value*density); }
     private int columnsForWidth(int width) {
-        return width>=dp(960)?6:width>=dp(700)?5:width>=dp(520)?4:3;
+        return width>=dp(520)?4:3;
     }
     private int pageCount() { return Math.max(1,(all.size()+perPage-1)/perPage); }
 
@@ -110,7 +111,7 @@ public final class AppsActivity extends ThemeActivity {
             for(GridView grid:grids) grid.setNumColumns(columns);
         }
         int usableHeight=Math.max(1,height-dp(18)-dp(8));
-        // Fit exactly three rows into the viewport, including both row gaps.
+        // Fit exactly four rows into the viewport, including both row gaps.
         tileHeight=Math.max(1,(usableHeight-(ROWS-1)*dp(10))/ROWS);
         iconSize=Math.round(tileHeight*.43f);
         perPage=columns*ROWS;

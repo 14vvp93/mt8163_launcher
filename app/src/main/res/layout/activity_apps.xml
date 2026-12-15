@@ -4,8 +4,12 @@
     android:background="@drawable/apps_background" android:focusableInTouchMode="true"
     android:orientation="horizontal">
     <LinearLayout android:layout_width="@dimen/apps_sidebar_width" android:layout_height="match_parent"
-        android:orientation="vertical" android:background="@drawable/apps_sidebar_background"
+        android:orientation="vertical" android:background="@drawable/misto_sidebar"
         android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="18dp">
+        <ImageView android:id="@+id/apps_home" android:layout_width="44dp" android:layout_height="44dp"
+            android:layout_gravity="center_horizontal" android:src="@drawable/ic_misto_home"
+            android:padding="8dp" android:background="@drawable/misto_touch"
+            android:clickable="true" android:focusable="true" android:contentDescription="@string/settings_back"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
             android:text="@string/apps" android:textSize="22sp" android:textColor="@color/apps_text"

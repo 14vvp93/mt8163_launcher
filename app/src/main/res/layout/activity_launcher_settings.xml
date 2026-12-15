@@ -21,10 +21,10 @@
                     android:text="@string/theme_city" android:textSize="22sp" android:textColor="@color/main_text"/>
                 <ImageView android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
                     android:layout_marginLeft="12dp" android:scaleType="fitCenter"
-                    android:src="@drawable/misto_preview_dark" android:contentDescription="@string/theme_preview_dark"/>
+                    android:src="@drawable/misto_card_dark" android:contentDescription="@string/theme_preview_dark"/>
                 <ImageView android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
                     android:layout_marginLeft="10dp" android:scaleType="fitCenter"
-                    android:src="@drawable/misto_preview_light" android:contentDescription="@string/theme_preview_light"/>
+                    android:src="@drawable/misto_card_light" android:contentDescription="@string/theme_preview_light"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="14dp" android:layout_marginBottom="8dp"
