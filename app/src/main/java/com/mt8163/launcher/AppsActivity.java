@@ -45,9 +45,11 @@ public final class AppsActivity extends Activity {
         all=cache.entries();
         empty=findViewById(R.id.apps_empty);
         indicator=findViewById(R.id.apps_pages_indicator);
-        int width=getResources().getConfiguration().screenWidthDp;
-        columns=width>=960?6:width>=700?5:4;
         density=getResources().getDisplayMetrics().density;
+        int width=dp(getResources().getConfiguration().screenWidthDp)
+                -getResources().getDimensionPixelSize(R.dimen.apps_sidebar_width)-dp(1);
+        columns=columnsForWidth(width);
+        findViewById(R.id.apps_settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
         tileHeight=dp(112);
         iconSize=Math.round(tileHeight*.43f);
         perPage=columns*ROWS;
@@ -94,12 +96,20 @@ public final class AppsActivity extends Activity {
     }
 
     private int dp(float value) { return Math.round(value*density); }
+    private int columnsForWidth(int width) {
+        return width>=dp(960)?6:width>=dp(700)?5:width>=dp(520)?4:3;
+    }
     private int pageCount() { return Math.max(1,(all.size()+perPage-1)/perPage); }
 
     private void resizePages(int width,int height) {
         if(width<=0||height<=0) return;
         pager.reset();
         int anchor=page*perPage;
+        int newColumns=columnsForWidth(width);
+        if(columns!=newColumns) {
+            columns=newColumns;
+            for(GridView grid:grids) grid.setNumColumns(columns);
+        }
         int usableHeight=Math.max(1,height-dp(18)-dp(8));
         // Fit exactly three rows into the viewport, including both row gaps.
         tileHeight=Math.max(1,(usableHeight-(ROWS-1)*dp(10))/ROWS);
