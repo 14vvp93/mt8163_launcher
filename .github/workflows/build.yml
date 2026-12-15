@@ -19,7 +19,7 @@ concurrency:
 jobs:
   check:
     name: Check commit
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/theme/misto'
     runs-on: ubuntu-24.04
     outputs:
       needed: ${{ steps.check.outputs.needed }}
@@ -37,7 +37,7 @@ jobs:
           fi
           COUNT="$(gh api --method GET \
             "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs" \
-            -f branch=main -f head_sha="$GITHUB_SHA" -f status=success \
+            -f branch="$GITHUB_REF_NAME" -f head_sha="$GITHUB_SHA" -f status=success \
             -f per_page=1 --jq '.total_count')"
           if [ "$COUNT" -gt 0 ]; then
             echo "Commit $GITHUB_SHA already built successfully; skipping APK build." >> "$GITHUB_STEP_SUMMARY"

@@ -10,7 +10,8 @@
             android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic"
             android:text="@string/apps" android:textSize="22sp" android:textColor="@color/apps_text"
             android:gravity="center" android:layout_marginBottom="16dp" />
-        <TextView android:id="@+id/apps_settings" android:layout_width="match_parent" android:layout_height="88dp"
+        <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
+        <TextView android:id="@+id/apps_settings" android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginBottom="12dp"
             android:background="@drawable/apps_sidebar_item" android:clickable="true" android:focusable="true"
             android:fontFamily="@string/launcher_font_family" android:textStyle="italic"
             android:drawableTop="@drawable/ic_apps_settings" android:drawablePadding="5dp"

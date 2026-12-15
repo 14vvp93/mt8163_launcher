@@ -41,7 +41,10 @@ public final class MainActivity extends ThemeActivity {
     private boolean gpsMode,speedGesture,speedGestureCancelled;
     private float speedDownX,speedDownY;
     private long speedDownTime;
-    private View highBeamIndicator,leftTurnIndicator,rightTurnIndicator;
+    private View highBeamIndicator,parkingIndicator,rearFogIndicator,leftTurnIndicator,rightTurnIndicator;
+    private View satelliteRow;
+    private TextView satelliteCount;
+    private int previousSatellites=Integer.MIN_VALUE;
     private final CarState lampState=CarPreviewView.sharedState();
     private int indicatorMask=-1;
     private CarPreviewView car;
@@ -71,6 +74,7 @@ public final class MainActivity extends ThemeActivity {
             lastDemoTick=tick;
             if(gpsMode) {
                 updateGauges(gps.kmh(tick),-1);
+                updateSatellites(tick);
             } else {
                 demoSeconds+=dt;
                 int kmh=(int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0)));
@@ -137,16 +141,20 @@ public final class MainActivity extends ThemeActivity {
         date = findViewById(R.id.date);
         speed = findViewById(R.id.speed);
         speedUnit=findViewById(R.id.speed_unit);
+        satelliteRow=findViewById(R.id.gps_satellites);
+        satelliteCount=findViewById(R.id.gps_satellite_count);
         gps=new GpsSpeed(this);
         gpsMode=getPreferences(MODE_PRIVATE).getBoolean("gps_speed",false);
         updateSpeedModeLabel();
         rpm = findViewById(R.id.rpm);
         highBeamIndicator=findViewById(R.id.indicator_high_beam);
+        parkingIndicator=findViewById(R.id.indicator_parking);
+        rearFogIndicator=findViewById(R.id.indicator_rear_fog);
         leftTurnIndicator=findViewById(R.id.indicator_turn_left);
         rightTurnIndicator=findViewById(R.id.indicator_turn_right);
         updateLightIndicators(SystemClock.elapsedRealtime());
         car.setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
-        findViewById(R.id.demo_badge).setOnClickListener(v -> open(new Intent(this, CarPreviewActivity.class)));
+
         findViewById(R.id.phone).setOnClickListener(v -> open(new Intent(Intent.ACTION_DIAL)));
         findViewById(R.id.bluetooth).setOnClickListener(v -> open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
         findViewById(R.id.navigation).setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))));
@@ -162,6 +170,18 @@ public final class MainActivity extends ThemeActivity {
         speedUnit.setText(gpsMode?"GPS":"KM/H");
         speed.setContentDescription(gpsMode?"Швидкість за GPS":"Демонстраційна швидкість");
         previousSpeed=Integer.MIN_VALUE;
+        previousSatellites=Integer.MIN_VALUE;
+        satelliteCount.setText("—");
+        satelliteRow.setVisibility(gpsMode?View.VISIBLE:View.INVISIBLE);
+    }
+
+    private void updateSatellites(long now) {
+        int count=gps.satellites(now);
+        if(count==previousSatellites) return;
+        previousSatellites=count;
+        satelliteCount.setText(count<0?"—":Integer.toString(count));
+        satelliteRow.setContentDescription(getString(R.string.gps_satellites_label)
+                +": "+satelliteCount.getText());
     }
 
     private void toggleSpeedMode(int direction) {
@@ -474,11 +494,15 @@ public final class MainActivity extends ThemeActivity {
         synchronized(lampState) {
             mask=(lampState.isHighBeamOn()?1:0)
                     |(lampState.isLeftTurnLit(now)?2:0)
-                    |(lampState.isRightTurnLit(now)?4:0);
+                    |(lampState.isRightTurnLit(now)?4:0)
+                    |(lampState.areParkingLightsOn()?8:0)
+                    |(lampState.isRearFogOn()?16:0);
         }
         if(mask==indicatorMask) return;
         indicatorMask=mask;
         highBeamIndicator.setVisibility((mask&1)!=0?View.VISIBLE:View.INVISIBLE);
+        parkingIndicator.setVisibility((mask&8)!=0?View.VISIBLE:View.INVISIBLE);
+        rearFogIndicator.setVisibility((mask&16)!=0?View.VISIBLE:View.INVISIBLE);
         leftTurnIndicator.setVisibility((mask&2)!=0?View.VISIBLE:View.INVISIBLE);
         rightTurnIndicator.setVisibility((mask&4)!=0?View.VISIBLE:View.INVISIBLE);
     }

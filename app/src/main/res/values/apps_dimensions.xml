@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="apps_sidebar_width">144dp</dimen>
+    <dimen name="apps_sidebar_width">136dp</dimen>
 </resources>

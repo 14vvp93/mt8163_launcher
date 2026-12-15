@@ -8,7 +8,7 @@ android {
         applicationId 'com.mt8163.launcher'
         minSdk 28
         targetSdk 28
-        versionCode 63
+        versionCode 64
         versionName '0.1.0'
     }
     // mmap the original model directly from the installed APK.
@@ -65,7 +65,7 @@ tasks.named('preBuild').configure { dependsOn assembleMazda }
 // Generate static light PNGs on the build host; Android never recolors images at runtime.
 def lightThemeScript = rootProject.file('tools/prepare_light_theme.py')
 def darkArt = file('src/main/res/drawable-nodpi')
-def lightArt = layout.buildDirectory.dir('generated/lightThemeRes/drawable-notnight-nodpi')
+def lightArt = layout.buildDirectory.dir('generated/lightThemeRes')
 def generateLightTheme = tasks.register('generateLightTheme') {
     inputs.file(lightThemeScript)
     inputs.files(fileTree(darkArt) {

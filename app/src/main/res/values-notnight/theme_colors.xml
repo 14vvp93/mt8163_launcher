@@ -21,4 +21,7 @@
     <color name="spectrum_baseline">#B0B7C1</color>
     <color name="spectrum_peak">#A81C32</color>
     <color name="launcher_accent">#C61C36</color>
+    <color name="lamp_blue">#FF005FC9</color>
+    <color name="lamp_green">#FF087F2D</color>
+    <color name="lamp_amber">#FFAD6600</color>
 </resources>

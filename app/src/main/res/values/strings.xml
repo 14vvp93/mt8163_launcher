@@ -14,8 +14,21 @@
     <string name="rpm_unit">RPM</string>
     <string name="launcher_settings">Налаштування лаунчера</string>
     <string name="appearance">Оформлення</string>
-    <string name="theme_dark">Темна тема</string>
-    <string name="theme_light">Світла тема</string>
+    <string name="theme_dark">Темна</string>
+    <string name="theme_light">Світла</string>
     <string name="system_settings">Системні налаштування Android</string>
     <string name="settings_back">Назад</string>
+    <string name="gps_satellites_label">Супутники у розрахунку GPS</string>
+    <string name="lamp_parking">Габаритні вогні</string>
+    <string name="lamp_high">Дальнє світло</string>
+    <string name="lamp_rear_fog">Задня протитуманна фара</string>
+    <string name="turn_left">Лівий поворот</string>
+    <string name="turn_right">Правий поворот</string>
+    <string name="theme_city">Місто</string>
+    <string name="theme_design">Тема</string>
+    <string name="theme_mode">Режим оформлення</string>
+    <string name="theme_auto">Автоматично</string>
+    <string name="theme_auto_hint">Автоматично — за системним режимом Android.</string>
+    <string name="theme_preview_dark">Місто — темна</string>
+    <string name="theme_preview_light">Місто — світла</string>
 </resources>

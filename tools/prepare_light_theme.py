@@ -14,8 +14,8 @@ def lerp(a, b, weight):
     return a + (b - a) * weight
 
 
-def recolor(source, output):
-    image = Image.open(source).convert("RGBA")
+def recolor(source, output, prepared=None):
+    image = prepared.copy() if prepared is not None else Image.open(source).convert("RGBA")
     width, height = image.size
     city_mask = None
     if source.name == "dashboard.png":
@@ -65,21 +65,65 @@ def recolor(source, output):
     image.save(output, format="PNG", optimize=True)
 
 
+def fill_strip(image, left, right, top, bottom, feather=5):
+    """Remove a local emblem/notch, interpolating the existing adjacent artwork."""
+    original = image.copy()
+    pixels = image.load()
+    source = original.load()
+    for y in range(top, bottom):
+        a, b = source[left - 1, y], source[right, y]
+        for x in range(left, right):
+            t = (x - left + 1) / (right - left + 1)
+            weight = min(1., (x - left + 1) / feather, (right - x) / feather)
+            pixels[x, y] = tuple(clamp(lerp(source[x, y][k], lerp(a[k], b[k], t), weight))
+                                 for k in range(4))
+
+
+def prepare_city_art(path):
+    image = Image.open(path).convert("RGBA")
+    if path.name == "dashboard.png":
+        if image.size != (1280, 414):
+            raise ValueError("Unexpected dashboard dimensions")
+        # Only the original emblem region is removed; gauges and city stay intact.
+        fill_strip(image, 600, 681, 0, 57)
+    elif path.name == "footer.webp":
+        if image.size != (1280, 60):
+            raise ValueError("Unexpected footer dimensions")
+        # Extend the horizontal trim through the central DEMO notch.
+        fill_strip(image, 562, 718, 0, 60, feather=10)
+    return image
+
+
 def main():
-    source, output = map(Path, sys.argv[1:])
+    source, root = map(Path, sys.argv[1:])
+    output = root / "drawable-notnight-nodpi"
+    dark = root / "drawable-nodpi"
     output.mkdir(parents=True, exist_ok=True)
+    dark.mkdir(parents=True, exist_ok=True)
     files = [source / name for name in ("dashboard.png", "telemetry.png", "footer.webp")]
     files += sorted(source.glob("button_*.png"))
     files += sorted(source.glob("tile_*.png"))
     if len(files) != 17 or not all(path.is_file() for path in files):
         raise ValueError("Incomplete dark theme artwork")
-    expected = {path.stem + ".png" for path in files}
+    special = {"dashboard.png": "misto_dashboard.png", "footer.webp": "misto_footer.png"}
+    expected = {special.get(path.name, path.stem + ".png") for path in files}
     for old in output.glob("*.png"):
         if old.name not in expected:
             old.unlink()
     for path in files:
-        recolor(path, output / (path.stem + ".png"))
-    print(f"Generated {len(files)} static light theme assets")
+        name = special.get(path.name, path.stem + ".png")
+        if path.name in special:
+            prepared = prepare_city_art(path)
+            prepared.save(dark / name, format="PNG", optimize=True)
+            recolor(path, output / name, prepared)
+        else:
+            recolor(path, output / name)
+    # Explicit names: both previews must stay visible in either active theme.
+    for folder, name in ((dark, "dark"), (output, "light")):
+        preview = Image.open(folder / "misto_dashboard.png").convert("RGB")
+        preview.thumbnail((320, 104), Image.Resampling.LANCZOS)
+        preview.save(dark / f"misto_preview_{name}.png", optimize=True)
+    print(f"Generated {len(files)} static light assets, dark dashboard/footer and both previews")
 
 
 if __name__ == "__main__":

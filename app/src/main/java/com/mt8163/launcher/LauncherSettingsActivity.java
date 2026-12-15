@@ -12,10 +12,14 @@ public final class LauncherSettingsActivity extends ThemeActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
+        findViewById(R.id.theme_city).setOnClickListener(v -> selectCityTheme());
         RadioGroup themes=findViewById(R.id.theme_options);
-        themes.check(isLight(this)?R.id.theme_light:R.id.theme_dark);
+        int value=mode(this);
+        themes.check(value==AUTO?R.id.theme_auto:value==LIGHT?R.id.theme_light:R.id.theme_dark);
         themes.setOnCheckedChangeListener((group,id) -> {
-            if(id==R.id.theme_dark||id==R.id.theme_light) selectTheme(id==R.id.theme_light);
+            if(id==R.id.theme_auto) selectMode(AUTO);
+            else if(id==R.id.theme_light) selectMode(LIGHT);
+            else if(id==R.id.theme_dark) selectMode(DARK);
         });
         findViewById(R.id.settings_back).setOnClickListener(v -> finish());
         findViewById(R.id.system_settings).setOnClickListener(v -> {

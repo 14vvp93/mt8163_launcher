@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.location.Location;
+import android.location.GnssStatus;
+import android.os.Handler;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
@@ -19,7 +21,19 @@ final class GpsSpeed implements LocationListener {
     private static final float MAX_ACCURACY_M=35f, MAX_SPEED_ACCURACY_MPS=3f;
     private final Context context;
     private final LocationManager manager;
-    private boolean active, started;
+    private boolean active, started, gnssRegistered;
+    private int satellites=-1;
+    private long satelliteStamp=-1L;
+    private final GnssStatus.Callback gnssCallback=new GnssStatus.Callback() {
+        @Override public void onSatelliteStatusChanged(GnssStatus status) {
+            if(!active||!started||!gnssRegistered) return;
+            int used=0;
+            for(int i=0;i<status.getSatelliteCount();i++) if(status.usedInFix(i)) used++;
+            satellites=used;
+            satelliteStamp=SystemClock.elapsedRealtime();
+        }
+        @Override public void onStopped() { clearSatellites(); }
+    };
     private long nextCheck, lastCallback, lastStamp=-1L, fixTime=-1L;
     private long sampleTime=-1L;
     private Location sample;
@@ -59,7 +73,10 @@ final class GpsSpeed implements LocationListener {
             report("GPS provider unavailable or disabled");
             return;
         }
-        if(started&&now-lastCallback<NO_FIX_MS) return;
+        if(started&&now-lastCallback<NO_FIX_MS) {
+            registerGnss();
+            return;
+        }
         if(started) {
             Log.w(TAG,"No GPS updates; reconnecting");
             unregister();
@@ -68,13 +85,38 @@ final class GpsSpeed implements LocationListener {
             manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,this,Looper.getMainLooper());
             started=true;
             lastCallback=now;
+            registerGnss();
             report("Waiting for GPS fix");
         } catch(RuntimeException unavailable) {
             report("GPS subscription failed: "+unavailable.getClass().getSimpleName());
         }
     }
 
+    private void registerGnss() {
+        if(gnssRegistered) return;
+        try {
+            gnssRegistered=manager.registerGnssStatusCallback(gnssCallback,new Handler(Looper.getMainLooper()));
+        } catch(RuntimeException unavailable) {
+            Log.w(TAG,"GNSS satellite status unavailable",unavailable);
+        }
+    }
+
+    private void clearSatellites() {
+        satellites=-1;
+        satelliteStamp=-1L;
+    }
+
+    int satellites(long now) {
+        return active&&started&&satelliteStamp>=0&&now>=satelliteStamp
+                &&now-satelliteStamp<=MAX_AGE_MS?satellites:-1;
+    }
+
     private void unregister() {
+        if(gnssRegistered) {
+            try { manager.unregisterGnssStatusCallback(gnssCallback); }
+            catch(RuntimeException unavailable) { Log.w(TAG,"GNSS unsubscribe failed",unavailable); }
+            gnssRegistered=false;
+        }
         if(started) {
             try { manager.removeUpdates(this); }
             catch(RuntimeException unavailable) { Log.w(TAG,"GPS unsubscribe failed",unavailable); }
@@ -95,6 +137,7 @@ final class GpsSpeed implements LocationListener {
     }
 
     private void clear() {
+        clearSatellites();
         speed=-1;
         fixTime=-1L;
         lastStamp=-1L;
