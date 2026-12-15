@@ -3,6 +3,7 @@
 import collections
 import json
 import math
+from prepare_static_parts import prepare_static_parts
 import struct
 import sys
 from pathlib import Path
@@ -85,7 +86,7 @@ def simplify(pos, normals, ids):
     mapping = {old:new for new,old in enumerate(used)}
     return [pos[i] for i in used],[normals[i] for i in used],[mapping[i] for i in out]
 
-def prepare(source, output):
+def prepare(source, output, settings):
     raw = source.read_bytes()
     magic,version,total,jlen,jtag = struct.unpack_from("<5I",raw)
     if (magic,version,total,jtag)!=(0x46546c67,2,len(raw),0x4e4f534a):
@@ -104,7 +105,7 @@ def prepare(source, output):
         a = accessors[i]
         v = views[a["bufferView"]]
         fmt = {5123:"H",5125:"I",5126:"f"}[a["componentType"]]
-        width = {"SCALAR":1,"VEC3":3}[a["type"]]
+        width = {"SCALAR":1,"VEC2":2,"VEC3":3}[a["type"]]
         if a["type"]!=kind or v.get("buffer",0)!=0 or "sparse" in a:
             raise ValueError("Unsupported accessor")
         fmt = "<"+fmt*width
@@ -124,15 +125,16 @@ def prepare(source, output):
         if typ=="SCALAR":
             payload = struct.pack("<"+"H"*len(values),*values)
         else:
-            payload = b"".join(struct.pack("<3f",*x) for x in values)
+            payload = b"".join(struct.pack("<"+("2f" if typ=="VEC2" else "3f"),*x) for x in values)
         binary.extend(payload)
         views.append({"buffer":0,"byteOffset":off,"byteLength":len(payload),
                       "target":34963 if typ=="SCALAR" else 34962})
         a = {"bufferView":len(views)-1,"componentType":5123 if typ=="SCALAR" else 5126,
              "count":len(values),"type":typ}
-        if typ=="VEC3":
-            a.update(min=[min(v[i] for v in values) for i in range(3)],
-                     max=[max(v[i] for v in values) for i in range(3)])
+        if typ!="SCALAR":
+            width = 2 if typ=="VEC2" else 3
+            a.update(min=[min(v[i] for v in values) for i in range(width)],
+                     max=[max(v[i] for v in values) for i in range(width)])
         else:
             a.update(min=[min(values)],max=[max(values)])
         accessors.append(a)
@@ -204,6 +206,7 @@ def prepare(source, output):
     if not 0 < after <= before:
         raise ValueError("Invalid LOD triangle totals")
     doc.setdefault("extras",{})["homeLOD"] = {"originalTriangles":before,"homeTriangles":after,"mergedDraws":merged}
+    prepare_static_parts(doc,read,append,json.loads(settings.read_text(encoding="utf-8"))["lights"])
     doc["buffers"][0]["byteLength"] = len(binary)
     js = json.dumps(doc,separators=(",",":"),ensure_ascii=True).encode("utf-8")
     js += b" "*(-len(js)%4)
@@ -214,4 +217,4 @@ def prepare(source, output):
     print(f"Mazda LOD: {before} -> {after} source triangles; {merged} merged draw calls")
 
 if __name__=="__main__":
-    prepare(Path(sys.argv[1]),Path(sys.argv[2]))
+    prepare(Path(sys.argv[1]),Path(sys.argv[2]),Path(sys.argv[3]))

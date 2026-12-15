@@ -320,7 +320,6 @@ public final class CarPreviewView extends GLSurfaceView {
         float progress;
         float matrixYaw=Float.NaN, matrixSpin=Float.NaN, matrixProgress=Float.NaN;
         boolean wheel;
-        final java.util.LinkedHashMap<String,OpticBounds[]> optics=new java.util.LinkedHashMap<>();
         Group(JSONObject node, JSONObject config) throws Exception {
             String name=node.getString("name");
             panel="BODY".equals(name)?null:CarState.Panel.valueOf(name);
@@ -360,11 +359,6 @@ public final class CarPreviewView extends GLSurfaceView {
         boolean valid() { return maxU-minU>.002f && maxY-minY>.002f; }
         float u(float x,float z) { return (tx*x+tz*z-minU)/Math.max(.002f,maxU-minU); }
         float v(float y) { return (y-minY)/Math.max(.002f,maxY-minY); }
-        void merge(OpticBounds other) {
-            minU=Math.min(minU,other.minU); maxU=Math.max(maxU,other.maxU);
-            minY=Math.min(minY,other.minY); maxY=Math.max(maxY,other.maxY);
-            maxN=Math.max(maxN,other.maxN);
-        }
     }
 
     private static final class IndicatorSource {
@@ -391,9 +385,6 @@ public final class CarPreviewView extends GLSurfaceView {
                     +m[5]*(m[5]>=0?minY:maxY)+m[9]*(m[9]>=0?minZ:maxZ);
             // Shader fade is exactly zero at 0.48 m. Leave a margin for GPU precision.
             return !(y>=.50f);
-        }
-        Mesh(Group group,Material mat,FloatBuffer data,ShortBuffer indices,float[] c) {
-            this(group,mat,data,indices,c,false);
         }
         Mesh(Group group,Material mat,FloatBuffer data,ShortBuffer indices,float[] c,boolean trimReflection) {
             this.group=group; material=mat; count=indices.remaining();
@@ -580,14 +571,6 @@ public final class CarPreviewView extends GLSurfaceView {
             }
             indices.flip();
             if(!indices.hasRemaining()) return null;
-            if(bounds!=null) {
-                OpticBounds[] combined=group.optics.get(mat.name);
-                if(combined==null) { combined=new OpticBounds[6]; group.optics.put(mat.name,combined); }
-                for(int k=0;k<6;k++) if(bounds[k]!=null&&bounds[k].valid()) {
-                    if(combined[k]==null) combined[k]=new OpticBounds(k);
-                    combined[k].merge(bounds[k]);
-                }
-            }
             FloatBuffer vertices=vertices(n);
             float[] center=new float[3];
             for(int i=0;i<n;i++) {
@@ -704,26 +687,8 @@ public final class CarPreviewView extends GLSurfaceView {
                     wheels[i]=new Group(bodyTemplate,panels); wheels[i].wheel=true;
                     groups.add(wheels[i]);
                 }
-                for(int mi=0;mi<meshes.length();mi++) {
-                    JSONObject mesh=meshes.getJSONObject(mi);
-                    if(!mesh.getString("name").equals("BODY merged tire 0")) continue;
-                    JSONObject p=mesh.getJSONArray("primitives").getJSONObject(0);
-                    JSONObject a=g.accessor(p.getJSONObject("attributes").getInt("POSITION"));
-                    int off=g.offset(a);
-                    float[][] lo=new float[4][3],hi=new float[4][3];
-                    for(int w=0;w<4;w++) for(int k=0;k<3;k++) { lo[w][k]=Float.POSITIVE_INFINITY; hi[w][k]=Float.NEGATIVE_INFINITY; }
-                    for(int k=0;k<a.getInt("count");k++) {
-                        float x=g.f(off+k*12),y=g.f(off+k*12+4),z=g.f(off+k*12+8);
-                        int w=(x<0?2:0)+(z<0?1:0);
-                        lo[w][0]=Math.min(lo[w][0],x); hi[w][0]=Math.max(hi[w][0],x);
-                        lo[w][1]=Math.min(lo[w][1],y); hi[w][1]=Math.max(hi[w][1],y);
-                        lo[w][2]=Math.min(lo[w][2],z); hi[w][2]=Math.max(hi[w][2],z);
-                    }
-                    for(int w=0;w<4;w++) for(int k=0;k<3;k++) {
-                        if(!Float.isFinite(lo[w][k])) throw new IllegalStateException("Missing wheel");
-                        wheels[w].pivot[k]=(lo[w][k]+hi[w][k])*.5f;
-                    }
-                }
+                JSONArray wheelCenters=metadata.getJSONArray("wheelCenters");
+                for(int i=0;i<4;i++) System.arraycopy(vec(wheelCenters.getJSONArray(i),3),0,wheels[i].pivot,0,3);
                 Material reverseMat=new Material(new JSONObject("{\"name\":\"REVERSE\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.58,0.60,0.62,1],\"metallicFactor\":0.12,\"roughnessFactor\":0.22}}"),lights,null);
                 Material bumperReflector=new Material(new JSONObject("{\"name\":\"BUMPER_REFLECTOR\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.16,0.003,0.005,1],\"metallicFactor\":0.08,\"roughnessFactor\":0.24}}"),lights,null);
                 JSONArray children=nodes.getJSONObject(0).getJSONArray("children");
@@ -737,6 +702,16 @@ public final class CarPreviewView extends GLSurfaceView {
                         JSONObject child=nodes.getJSONObject(kids.getInt(k));
                         int meshId=child.getInt("mesh");
                         JSONObject extra=child.optJSONObject("extras");
+                        JSONArray wheelParts=extra==null?null:extra.optJSONArray("wheelMeshes");
+                        if(wheelParts!=null) {
+                            for(int w=0;w<5;w++) {
+                                int part=wheelParts.getInt(w);
+                                if(part<0) continue;
+                                JSONObject p=meshes.getJSONObject(part).getJSONArray("primitives").getJSONObject(0);
+                                opaque.add(g.mesh(p,w==4?group:wheels[w],mats[p.getInt("material")]));
+                            }
+                            continue;
+                        }
                         if(homeMode&&extra!=null) meshId=extra.optInt("homeMesh",meshId);
                         if(meshId<0) continue;
                         JSONObject mesh=meshes.getJSONObject(meshId);
@@ -751,16 +726,12 @@ public final class CarPreviewView extends GLSurfaceView {
                                 if(cover!=null) transparent.add(cover);
                                 continue;
                             }
-                            if(group.panel==null && (m.name.equals("tire")||m.name.equals("material")||m.name.equals("chrome")||m.name.equals("brakedisk"))) {
-                                splitWheels(g,p,group,m);
-                            } else (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
+                            (m.halo?halos:m.blend?transparent:opaque).add(g.mesh(p,group,m));
                             if(group.panel==CarState.Panel.TRUNK && m.name.equals("FOG_REAR")) opaque.add(g.mesh(p,group,reverseMat,true));
                         }
                     }
+                    loadPreparedHalos(g,node,group,mats);
                 }
-                // Rebuild local halos for every actual light section, including
-                // the mirrored right reverse lamp and the fender repeaters.
-                for(Group group:groups) buildOpticHalos(group,lights);
                 loadStaticDetails(panels,lights,bodyTemplate);
                 if(homeMode) {
                     shadowWheels[0]=(wheels[0].pivot[0]+wheels[1].pivot[0])*.5f;
@@ -856,83 +827,21 @@ public final class CarPreviewView extends GLSurfaceView {
             colorValid=glowValid=false;
         }
 
-        private void buildOpticHalos(Group group,JSONObject lights) throws Exception {
-            for(java.util.Map.Entry<String,OpticBounds[]> entry:group.optics.entrySet()) {
-                OpticBounds[] sections=entry.getValue();
-                int n=0;
-                for(OpticBounds o:sections) if(o!=null&&o.valid()) n++;
-                if(n==0) continue;
-                Material mat=new Material(new JSONObject().put("name",entry.getKey()+"_HALO"),lights,null);
-                FloatBuffer v=ByteBuffer.allocateDirect(n*4*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
-                ShortBuffer idx=ByteBuffer.allocateDirect(n*6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
-                int first=0;
-                for(OpticBounds o:sections) {
-                    if(o==null||!o.valid()) continue;
-                    float u=(o.minU+o.maxU)*.5f,y=(o.minY+o.maxY)*.5f;
-                    float w=Math.max(.035f,Math.min(.24f,(o.maxU-o.minU)*1.35f));
-                    float h=Math.max(.032f,Math.min(.18f,(o.maxY-o.minY)*1.5f));
-                    boolean amber=entry.getKey().equals("TURN_LEFT")||entry.getKey().equals("TURN_RIGHT")||entry.getKey().equals("HAZARDS");
-                    if(amber) { w*=1.18f; h*=1.12f; }
-                    float d=o.maxN+.022f;
-                    if(amber) indicatorSources.add(new IndicatorSource(group,
-                            entry.getKey(),new float[]{o.nx*d+o.tx*u,y,o.nz*d+o.tz*u,1f}));
-                    for(int k=0;k<4;k++) {
-                        float uu=(k&1)==0?0f:1f,vv=k<2?0f:1f;
-                        float t=u+(2f*uu-1f)*w;
-                        v.put(o.nx*d+o.tx*t).put(y+(2f*vv-1f)*h).put(o.nz*d+o.tz*t);
-                        v.put(o.nx).put(0f).put(o.nz).put(uu).put(vv);
-                    }
-                    idx.put((short)first).put((short)(first+1)).put((short)(first+2));
-                    idx.put((short)(first+2)).put((short)(first+1)).put((short)(first+3));
-                    first+=4;
-                }
-                v.flip(); idx.flip();
-                halos.add(new Mesh(group,mat,v,idx,new float[]{0,0,0}));
+        private void loadPreparedHalos(Glb g,JSONObject node,Group group,Material[] materials) throws Exception {
+            JSONObject extra=node.getJSONObject("extras");
+            JSONArray meshes=g.json.getJSONArray("meshes");
+            JSONArray parts=extra.getJSONArray("haloMeshes");
+            for(int i=0;i<parts.length();i++) {
+                JSONObject p=meshes.getJSONObject(parts.getInt(i)).getJSONArray("primitives").getJSONObject(0);
+                halos.add(g.mesh(p,group,materials[p.getInt("material")]));
             }
-            group.optics.clear();
-        }
-        // Partition indexed triangles at load time. Keep non-wheel chrome and trim fixed.
-        private void splitWheels(Glb g,JSONObject p,Group body,Material mat) throws Exception {
-            JSONObject a=p.getJSONObject("attributes");
-            JSONObject pos=g.accessor(a.getInt("POSITION")),norm=g.accessor(a.getInt("NORMAL"));
-            JSONObject ind=g.accessor(p.getInt("indices"));
-            int po=g.offset(pos),no=g.offset(norm),io=g.offset(ind),type=ind.getInt("componentType");
-            int count=ind.getInt("count"),n=pos.getInt("count");
-            int[] ids=new int[count],bucket=new int[count/3],sizes=new int[5];
-            for(int i=0;i<count;i++) ids[i]=type==5125?g.data.getInt(io+4*i):g.data.getShort(io+2*i)&65535;
-            for(int i=0;i<count;i+=3) {
-                int first=ids[i]; float x=g.f(po+12*first),z=g.f(po+12*first+8);
-                int w=(x<0?2:0)+(z<0?1:0);
-                float[] c=wheels[w].pivot;
-                boolean match=true;
-                float limit=mat.name.equals("tire")?.37f:.285f;
-                for(int t=0;t<3;t++) {
-                    int k=ids[i+t];float dx=g.f(po+k*12)-c[0],dy=g.f(po+k*12+4)-c[1],dz=g.f(po+k*12+8)-c[2];
-                    if(dx*dx+dy*dy>limit*limit || Math.abs(dz)>.21f) match=false;
-                }
-                int dest=match?w:4;bucket[i/3]=dest;sizes[dest]+=3;
-            }
-            for(int dest=0;dest<5;dest++) {
-                if(sizes[dest]==0) continue;
-                int[] remap=new int[n];java.util.Arrays.fill(remap,-1);
-                FloatBuffer v=g.vertices(Math.min(n,sizes[dest]));
-                ShortBuffer idx=g.indices(sizes[dest]);
-                float[] pivot=dest==4?body.pivot:wheels[dest].pivot;
-                int unique=0;
-                for(int i=0;i<count;i+=3) if(bucket[i/3]==dest) for(int t=0;t<3;t++) {
-                    int k=ids[i+t];
-                    if(remap[k]<0) {
-                        remap[k]=unique++;
-                        for(int q=0;q<3;q++) v.put(g.f(po+12*k+q*4)-pivot[q]);
-                        for(int q=0;q<3;q++) v.put(g.f(no+12*k+q*4));
-                        v.put(0).put(0);
-                    }
-                    idx.put((short)remap[k]);
-                }
-                v.flip();idx.flip();
-                opaque.add(new Mesh(dest==4?body:wheels[dest],mat,v,idx,new float[]{0,0,0}));
+            JSONArray sources=extra.getJSONArray("indicatorSources");
+            for(int i=0;i<sources.length();i++) {
+                JSONObject s=sources.getJSONObject(i);
+                indicatorSources.add(new IndicatorSource(group,s.getString("lamp"),vec(s.getJSONArray("local"),4)));
             }
         }
+
         private void drawGroundShadow(long now) {
             if(groundShadow==null) return;
             Group g=groundShadow.group;

@@ -25,6 +25,8 @@ def renderPrep = rootProject.file('tools/mazda_bk/prepare_render_model.py')
 def assembleMazda = tasks.register('assembleMazdaModel') {
     inputs.files(modelParts)
     inputs.file(renderPrep)
+    inputs.file(rootProject.file('tools/mazda_bk/prepare_static_parts.py'))
+    inputs.file(file('src/main/assets/car/mazda_states.json'))
     outputs.file(generatedModel)
     doLast {
         def parts = modelParts.files.sort { it.name }
@@ -53,7 +55,7 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
             throw new GradleException('V8 Mazda GLB checksum mismatch')
         }
         // Precompute the small-screen LOD once on the build host, not on MT8163.
-        project.exec { commandLine 'python3', renderPrep.absolutePath, original.absolutePath, prepared.absolutePath }
+        project.exec { commandLine 'python3', renderPrep.absolutePath, original.absolutePath, prepared.absolutePath, file('src/main/assets/car/mazda_states.json').absolutePath }
         java.nio.file.Files.copy(prepared.toPath(), output.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
