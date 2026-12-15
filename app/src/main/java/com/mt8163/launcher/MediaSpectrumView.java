@@ -23,6 +23,8 @@ public final class MediaSpectrumView extends View {
     private LinearGradient gradient;
     private Visualizer visualizer;
     private boolean playing,unavailable,permissionRequested,audioPermission;
+    private long retryAt;
+    private static final long RETRY_MS=10000L;
     private int accent=0xfff52c45;
 
     public MediaSpectrumView(Context context,AttributeSet attrs) {
@@ -90,7 +92,13 @@ public final class MediaSpectrumView extends View {
     }
     void setPlayback(boolean active) {
         boolean granted=permitted();
-        if(playing==active&&audioPermission==granted) return;
+        if(playing==active&&audioPermission==granted) {
+            if(active&&granted&&unavailable&&android.os.SystemClock.elapsedRealtime()>=retryAt) {
+                unavailable=false;
+                sync();
+            }
+            return;
+        }
         playing=active;
         audioPermission=granted;
         unavailable=false;
@@ -121,6 +129,8 @@ public final class MediaSpectrumView extends View {
                 throw new IllegalStateException("FFT enable");
         } catch(RuntimeException e) {
             unavailable=true;
+            retryAt=android.os.SystemClock.elapsedRealtime()+RETRY_MS;
+            android.util.Log.w("MediaSpectrum","Visualizer unavailable; retrying during playback",e);
             release();
         }
         invalidate();

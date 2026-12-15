@@ -630,9 +630,24 @@ public final class CarPreviewView extends GLSurfaceView {
             textureUniform, studioUniform, texturedUniform, haloUniform, paintUniform, glassUniform, shadowUniform, cabinUniform, cityUniform, cabinLightUniform, neonLevelUniform, opticsUniform, indicatorPointsUniform, indicatorCountUniform, texture, studio, city;
         int reflectionProgram,reflectionMatrix,reflectionModel,reflectionColor,
                 reflectionGlow,reflectionPaint,reflectionNeon;
+        private boolean ready;
         Scene(Context context) { this.context=context; }
 
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+            ready=false;
+            try {
+                initializeScene();
+                ready=true;
+            } catch(RuntimeException e) {
+                // A broken model or shader must not take down the HOME activity.
+                android.util.Log.e("CarPreview","3D initialization failed",e);
+                groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); indicatorSources.clear();
+                java.util.Arrays.fill(struts,null); java.util.Arrays.fill(wheels,null);
+                hatch=null; groundShadow=null;
+            }
+        }
+
+        private void initializeScene() {
             long loadStart=SystemClock.elapsedRealtime();
             GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -950,6 +965,11 @@ public final class CarPreviewView extends GLSurfaceView {
         }
 
         @Override public void onDrawFrame(GL10 gl) {
+            if(!ready) {
+                GLES20.glClearColor(homeMode?0:.035f,homeMode?0:.035f,homeMode?0:.045f,homeMode?0:1);
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+                return;
+            }
             long now=SystemClock.elapsedRealtime();
             long frameGap=previousFrame==0?0:now-previousFrame;
             framePaint=PaintSettings.linearColor();

@@ -1,6 +1,8 @@
 package com.mt8163.launcher;
 
 import android.content.BroadcastReceiver;
+import android.content.ComponentCallbacks2;
+import android.content.res.Configuration;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -81,6 +83,15 @@ final class AppMenuCache {
         other.addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE);
         other.addAction(Intent.ACTION_LOCALE_CHANGED);
         context.registerReceiver(receiver,other);
+        context.registerComponentCallbacks(new ComponentCallbacks2() {
+            @Override public void onConfigurationChanged(Configuration config) {}
+            @Override public void onLowMemory() { icons.evictAll(); }
+            @Override public void onTrimMemory(int level) {
+                if(level==TRIM_MEMORY_RUNNING_LOW) icons.trimToSize(ICON_BYTES/2);
+                else if(level==TRIM_MEMORY_RUNNING_CRITICAL||level>=TRIM_MEMORY_BACKGROUND)
+                    icons.evictAll();
+            }
+        });
     }
 
     List<Entry> entries() { return entries; }
@@ -114,7 +125,9 @@ final class AppMenuCache {
                 collator.setStrength(Collator.PRIMARY);
                 found.sort((a,b) -> collator.compare(a.label,b.label));
                 result=Collections.unmodifiableList(found);
-            } catch(RuntimeException ignored) {}
+            } catch(RuntimeException e) {
+                android.util.Log.w("AppMenuCache","Cannot query installed apps",e);
+            }
             final List<Entry> snapshot=result;
             main.post(() -> publish(requested,snapshot));
         });

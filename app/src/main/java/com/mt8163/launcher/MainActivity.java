@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private double demoSeconds;
     private long telemetrySecond=-1;
     private long displayedMinute = -1;
-    private int previousSpeed = Integer.MIN_VALUE, previousRpm = -1;
+    private int previousSpeed = Integer.MIN_VALUE, previousRpm = Integer.MIN_VALUE;
 
     private final Runnable demoTick = new Runnable() {
         @Override public void run() {
@@ -70,12 +70,14 @@ public final class MainActivity extends Activity {
             long tick=SystemClock.elapsedRealtime();
             double dt=lastDemoTick==0?0:Math.max(0,tick-lastDemoTick)/1000.0;
             lastDemoTick=tick;
-            demoSeconds+=dt;
-            double nextSpeed=60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0));
-            int kmh=(int)Math.round(nextSpeed);
-            int rev=750+Math.round(kmh*22.5f);
-            updateGauges(gpsMode?gps.kmh(tick):kmh, rev);
-            updateDemoTelemetry();
+            if(gpsMode) {
+                updateGauges(gps.kmh(tick),-1);
+            } else {
+                demoSeconds+=dt;
+                int kmh=(int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0)));
+                updateGauges(kmh,750+Math.round(kmh*22.5f));
+                updateDemoTelemetry();
+            }
             updateLightIndicators(tick);
             long now = System.currentTimeMillis();
             long minute = now / 60000;
@@ -85,7 +87,9 @@ public final class MainActivity extends Activity {
                 date.setText(dateFormat.format(current));
                 displayedMinute = minute;
             }
-            handler.postDelayed(this, 50);
+            long delay=gpsMode?250L:50L;
+            if(lampState.isBlinking()) delay=Math.min(delay,lampState.nextBlinkDelay(tick));
+            handler.postDelayed(this,delay);
         }
     };
 
@@ -168,11 +172,15 @@ public final class MainActivity extends Activity {
         updateSpeedModeLabel();
         if(!gpsMode) {
             gps.stop();
-            updateSpeed((int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0))));
+            int kmh=(int)Math.round(60.0*(1.0-Math.cos(2.0*Math.PI*demoSeconds/32.0)));
+            updateGauges(kmh,750+Math.round(kmh*22.5f));
+            telemetrySecond=-1;
+            updateDemoTelemetry();
             animateSpeedMode(direction);
             return;
         }
-        updateSpeed(-1);
+        updateGauges(-1,-1);
+        telemetry.clear();
         animateSpeedMode(direction);
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},GPS_PERMISSION);
@@ -488,8 +496,8 @@ public final class MainActivity extends Activity {
     private void updateGauges(int kmh, int rev) {
         updateSpeed(kmh);
         if (rev != previousRpm) {
-            rpm.setText(Integer.toString(rev));
-            rpmTargetAngle=-120f+rev*0.03f;
+            rpm.setText(rev<0?"—":Integer.toString(rev));
+            rpmTargetAngle=-120f+Math.max(0,Math.min(8000,rev))*0.03f;
             previousRpm = rev;
         }
         scheduleNeedleFrame();

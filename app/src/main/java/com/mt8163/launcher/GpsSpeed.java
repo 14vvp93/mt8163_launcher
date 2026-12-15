@@ -16,7 +16,7 @@ final class GpsSpeed implements LocationListener {
     private static final String TAG="GpsSpeed";
     private static final long MAX_AGE_MS=5000L, CHECK_MS=5000L, NO_FIX_MS=120000L;
     private static final long MIN_SAMPLE_MS=3000L, MAX_SAMPLE_MS=12000L;
-    private static final float MAX_ACCURACY_M=35f;
+    private static final float MAX_ACCURACY_M=35f, MAX_SPEED_ACCURACY_MPS=3f;
     private final Context context;
     private final LocationManager manager;
     private boolean active, started;
@@ -132,7 +132,10 @@ final class GpsSpeed implements LocationListener {
 
         boolean accurate=fix.hasAccuracy()&&fix.getAccuracy()>0f&&fix.getAccuracy()<=MAX_ACCURACY_M;
         float nativeSpeed=fix.getSpeed();
-        if(fix.hasSpeed()&&!Float.isNaN(nativeSpeed)&&!Float.isInfinite(nativeSpeed)&&nativeSpeed>=0f) {
+        // Older GPS drivers may omit speed accuracy; do not reject those fixes.
+        boolean speedAccurate=!fix.hasSpeedAccuracy()||
+                (fix.getSpeedAccuracyMetersPerSecond()>=0f&&fix.getSpeedAccuracyMetersPerSecond()<=MAX_SPEED_ACCURACY_MPS);
+        if(fix.hasSpeed()&&speedAccurate&&Float.isFinite(nativeSpeed)&&nativeSpeed>=0f) {
             publish(nativeSpeed,stamp,"Native GPS speed");
             if(accurate) remember(fix,stamp);
             else sample=null;

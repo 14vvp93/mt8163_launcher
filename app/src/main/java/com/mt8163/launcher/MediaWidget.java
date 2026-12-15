@@ -35,6 +35,7 @@ final class MediaWidget {
     private final GradientDrawable coverRim;
     private String coverKey;
     private boolean hasCover;
+    private boolean coverDirty=true;
     private final ImageView art;
     private final View placeholder;
     private final SeekBar seek;
@@ -43,7 +44,7 @@ final class MediaWidget {
     private long duration;
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions=this::select;
     private final MediaController.Callback callback=new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata metadata) { refresh(); }
+        @Override public void onMetadataChanged(MediaMetadata metadata) { coverDirty=true; refresh(); }
         @Override public void onPlaybackStateChanged(PlaybackState state) { refresh(); }
         @Override public void onSessionDestroyed() { discover(); }
     };
@@ -104,7 +105,10 @@ final class MediaWidget {
         spectrum.requestAudioPermission();
         if(manager!=null) {
             try { manager.addOnActiveSessionsChangedListener(sessions,listener,handler); registered=true; }
-            catch(SecurityException ignored) { registered=false; }
+            catch(SecurityException unavailable) {
+                registered=false;
+                android.util.Log.d("MediaWidget","Media session access unavailable",unavailable);
+            }
         }
         discover();
         handler.postDelayed(tick,1000);
@@ -113,7 +117,10 @@ final class MediaWidget {
     void stop() {
         started=false; dragging=false;
         handler.removeCallbacks(tick);
-        if(registered&&manager!=null) manager.removeOnActiveSessionsChangedListener(sessions);
+        if(registered&&manager!=null) {
+            try { manager.removeOnActiveSessionsChangedListener(sessions); }
+            catch(RuntimeException e) { android.util.Log.w("MediaWidget","Cannot remove session listener",e); }
+        }
         registered=false;
         attach(null);
         spectrum.setPlayback(false);
@@ -146,10 +153,20 @@ final class MediaWidget {
     }
 
     private void attach(MediaController nextController) {
-        if(controller!=null) controller.unregisterCallback(callback);
+        if(controller!=null) {
+            try { controller.unregisterCallback(callback); }
+            catch(RuntimeException e) { android.util.Log.w("MediaWidget","Cannot remove controller callback",e); }
+        }
         controller=nextController;
         coverKey=null;
-        if(controller!=null) controller.registerCallback(callback,handler);
+        coverDirty=true;
+        if(controller!=null) {
+            try { controller.registerCallback(callback,handler); }
+            catch(RuntimeException e) {
+                android.util.Log.w("MediaWidget","Cannot attach media controller",e);
+                controller=null;
+            }
+        }
         if(started) refresh();
     }
 
@@ -188,11 +205,12 @@ final class MediaWidget {
 
     private void updateCover(MediaMetadata data) {
         String key=data==null?"":String.valueOf(data.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))+"\n"+title.getText()+"\n"+artist.getText()+"\n"+data.getString(MediaMetadata.METADATA_KEY_ALBUM);
-        if(key.equals(coverKey)&&hasCover) return;
+        if(key.equals(coverKey)&&hasCover&&!coverDirty) return;
         Bitmap cover=data==null?null:data.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if(cover==null&&data!=null) cover=data.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if(key.equals(coverKey)&&cover==null) return;
+        coverDirty=false;
+        if(key.equals(coverKey)&&cover==null&&!hasCover) return;
         coverKey=key; hasCover=cover!=null;
         if(cover!=null) {
             int max=Math.max(cover.getWidth(),cover.getHeight());
