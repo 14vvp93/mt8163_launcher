@@ -13,4 +13,27 @@
     <style name="LauncherTheme" parent="AppTheme">
         <item name="android:windowDisablePreview">true</item>
     </style>
+    <!-- Keep the graphic static; Android resolves the label from the active locale. -->
+    <style name="DesktopTile" parent="android:style/Widget.TextView">
+        <item name="android:layout_width">204dp</item>
+        <item name="android:layout_height">161dp</item>
+        <item name="android:layout_marginTop">499dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:paddingTop">95dp</item>
+        <item name="android:paddingBottom">36dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">@string/launcher_font_family</item>
+        <item name="android:textStyle">italic</item>
+        <item name="android:textColor">#FFF1F1F1</item>
+        <item name="android:textSize">22dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">15dp</item>
+        <item name="android:autoSizeMaxTextSize">22dp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
 </resources>

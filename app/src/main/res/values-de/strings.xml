@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone">Telefon</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="navigation">Navigation</string>
+    <string name="music">Musik</string>
+    <string name="apps">Apps</string>
+    <string name="settings">Einstellungen</string>
+    <string name="app_unavailable">App nicht verfügbar</string>
+    <string name="apps_empty">Keine Apps gefunden</string>
+</resources>
