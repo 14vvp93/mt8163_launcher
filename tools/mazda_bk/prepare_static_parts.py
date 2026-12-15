@@ -150,7 +150,7 @@ def prepare_halos(doc, read, append, lights):
                 u = f32(f32(a[0]+a[2])*.5)
                 y = f32(f32(a[1]+a[3])*.5)
                 w = max(f32(.035),min(f32(.24),f32(f32(a[2]-a[0])*f32(1.35))))
-                h = max(f32(.032),min(f32(.18),f32(f32(a[3]-a[1])*f32(1.35))))
+                h = max(f32(.032),min(f32(.18),f32(f32(a[3]-a[1])*f32(1.5))))
                 if lamp in {"TURN_LEFT","TURN_RIGHT","HAZARDS"}:
                     w,h = f32(w*f32(1.18)),f32(h*f32(1.12))
                 d = f32(a[4]+f32(.022))
