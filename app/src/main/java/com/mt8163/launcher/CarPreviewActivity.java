@@ -6,11 +6,8 @@ import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.LinearLayout;
-import android.widget.Button;
 import java.util.Locale;
 
 public final class CarPreviewActivity extends Activity {
@@ -79,24 +76,12 @@ public final class CarPreviewActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar) { PaintSettings.save(); }
         };
         for(SeekBar bar:new SeekBar[]{hue,saturation,value}) bar.setOnSeekBarChangeListener(listener);
-        LinearLayout palette=findViewById(R.id.paint_palette);
-        int[] colors={0x202228,0xA2A5A8,0xE5E3DF,0x183B76,0x9C2029,0x224D39};
-        String[] names={"Чорний","Сріблястий","Білий","Синій","Червоний","Зелений"};
-        for(int i=0;i<colors.length;i++) {
-            final int rgb=colors[i];
-            Button swatch=new Button(this);
-            swatch.setMinWidth(0); swatch.setMinimumWidth(0);
-            swatch.setContentDescription(names[i]);
-            GradientDrawable bg=new GradientDrawable();
-            bg.setColor(0xff000000|rgb);
-            bg.setCornerRadius(5*getResources().getDisplayMetrics().density);
-            bg.setStroke(1,0xff888888);
-            swatch.setBackground(bg);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,(int)(36*getResources().getDisplayMetrics().density),1);
-            p.setMargins(2,2,2,2);
-            palette.addView(swatch,p);
-            swatch.setOnClickListener(v -> selectPaint(rgb));
-        }
+        findViewById(R.id.paint_black).setOnClickListener(v -> selectPaint(getColor(R.color.paint_black)&0xffffff));
+        findViewById(R.id.paint_silver).setOnClickListener(v -> selectPaint(getColor(R.color.paint_silver)&0xffffff));
+        findViewById(R.id.paint_white).setOnClickListener(v -> selectPaint(getColor(R.color.paint_white)&0xffffff));
+        findViewById(R.id.paint_blue).setOnClickListener(v -> selectPaint(getColor(R.color.paint_blue)&0xffffff));
+        findViewById(R.id.paint_red).setOnClickListener(v -> selectPaint(getColor(R.color.paint_red)&0xffffff));
+        findViewById(R.id.paint_green).setOnClickListener(v -> selectPaint(getColor(R.color.paint_green)&0xffffff));
         findViewById(R.id.paint_reset).setOnClickListener(v -> selectPaint(-1));
         showPaint();
     }

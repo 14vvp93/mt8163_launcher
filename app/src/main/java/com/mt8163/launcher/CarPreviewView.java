@@ -445,6 +445,16 @@ public final class CarPreviewView extends GLSurfaceView {
             reflectionCount=kept;
         }
 
+        // Two independent moving supports can share one immutable geometry buffer.
+        Mesh(Group group,Mesh source) {
+            this.group=group; material=source.material;
+            vbo=source.vbo; ibo=source.ibo; count=source.count;
+            reflectionIbo=source.reflectionIbo; reflectionCount=source.reflectionCount;
+            System.arraycopy(source.center,0,center,0,4);
+            minX=source.minX; minY=source.minY; minZ=source.minZ;
+            maxX=source.maxX; maxY=source.maxY; maxZ=source.maxZ;
+        }
+
         private static boolean reflectTriangle(FloatBuffer v,ShortBuffer ix,int base,int i,float cutoff) {
             return v.get(base+(ix.get(i)&65535)*8+1)<cutoff
                     ||v.get(base+(ix.get(i+1)&65535)*8+1)<cutoff
@@ -463,8 +473,7 @@ public final class CarPreviewView extends GLSurfaceView {
 
     // The GLB is packaged uncompressed: map its APK range rather than making
     // multiple copies of the entire model on the Java heap.
-    private static ByteBuffer modelData(Context context) throws Exception {
-        String name="car/mazda_bk.glb";
+    private static ByteBuffer modelData(Context context,String name) throws Exception {
         try(AssetFileDescriptor fd=context.getAssets().openFd(name);
                 FileInputStream in=fd.createInputStream()) {
             return in.getChannel().map(FileChannel.MapMode.READ_ONLY,
@@ -523,14 +532,6 @@ public final class CarPreviewView extends GLSurfaceView {
             return bin+view(a.getInt("bufferView")).optInt("byteOffset")+a.optInt("byteOffset");
         }
         float f(int offset) { return data.getFloat(offset); }
-        Bitmap bitmap() throws Exception {
-            JSONObject image=json.getJSONArray("images").getJSONObject(0);
-            JSONObject v=view(image.getInt("bufferView"));
-            byte[] encoded=new byte[v.getInt("byteLength")];
-            ByteBuffer copy=data.duplicate();
-            copy.position(bin+v.optInt("byteOffset")); copy.get(encoded);
-            return BitmapFactory.decodeByteArray(encoded,0,encoded.length);
-        }
         Mesh mesh(JSONObject primitive,Group group,Material mat) throws Exception { return mesh(primitive,group,mat,false); }
         Mesh mesh(JSONObject primitive,Group group,Material mat,boolean mirror) throws Exception {
             return mesh(primitive,group,mat,mirror,0);
@@ -686,7 +687,7 @@ public final class CarPreviewView extends GLSurfaceView {
             indicatorCountUniform=uniform("uIndicatorCount");
             groups.clear(); opaque.clear(); transparent.clear(); halos.clear(); indicatorSources.clear(); hatch=null; groundShadow=null;
             try {
-                Glb g=new Glb(modelData(context),homeMode);
+                Glb g=new Glb(modelData(context,"car/mazda_bk.glb"),homeMode);
                 JSONObject metadata=g.json.optJSONObject("extras");
                 if(metadata!=null) android.util.Log.i("CarPreview","Prepared LOD: "+metadata.optJSONObject("homeLOD"));
                 JSONObject settings=new JSONObject(new String(read(context,"car/mazda_states.json"),"UTF-8"));
@@ -694,12 +695,9 @@ public final class CarPreviewView extends GLSurfaceView {
                 JSONArray materials=g.json.getJSONArray("materials"), nodes=g.json.getJSONArray("nodes"), meshes=g.json.getJSONArray("meshes");
                 Material[] mats=new Material[materials.length()];
                 for(int i=0;i<mats.length;i++) mats[i]=new Material(materials.getJSONObject(i),lights,settings.optJSONObject("paint"));
-                byte[] plate=read(context,"car/plate.png");
-                texture=uploadTexture(BitmapFactory.decodeByteArray(plate,0,plate.length),false);
-                byte[] env=read(context,"car/studio.png");
-                studio=uploadTexture(BitmapFactory.decodeByteArray(env,0,env.length),true);
-                byte[] skyline=read(context,"car/city_reflection.png");
-                city=uploadTexture(BitmapFactory.decodeByteArray(skyline,0,skyline.length),true);
+                texture=loadTexture("car/plate.png",false);
+                studio=loadTexture("car/studio.png",true);
+                city=loadTexture("car/city_reflection.png",true);
                 // Wheel centres measured from the tire vertex bounds, one per axle and side.
                 JSONObject bodyTemplate=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
                 for(int i=0;i<4;i++) {
@@ -763,39 +761,12 @@ public final class CarPreviewView extends GLSurfaceView {
                 // Rebuild local halos for every actual light section, including
                 // the mirrored right reverse lamp and the fender repeaters.
                 for(Group group:groups) buildOpticHalos(group,lights);
-                // Small, material-batched interior details fixed to the original body.
-                Group cabinGroup=null;
-                for(Group group:groups) if(group.panel==null&&!group.wheel) { cabinGroup=group; break; }
-                if(cabinGroup!=null) {
-                    for(CabinDetails.Batch batch:CabinDetails.create()) {
-                        JSONObject materialJson=new JSONObject();
-                        materialJson.put("name",batch.name);
-                        JSONObject pbr=new JSONObject();
-                        JSONArray rgba=new JSONArray();
-                        for(float channel:batch.color) rgba.put((double)channel);
-                        pbr.put("baseColorFactor",rgba);
-                        pbr.put("metallicFactor",(double)batch.metal);
-                        pbr.put("roughnessFactor",(double)batch.rough);
-                        materialJson.put("pbrMetallicRoughness",pbr);
-                        Material material=new Material(materialJson,lights,null);
-                        opaque.add(new Mesh(cabinGroup,material,batch.vertices(),batch.indices(),new float[]{0,.7f,0}));
-                    }
-                }
+                loadStaticDetails(panels,lights,bodyTemplate);
                 if(homeMode) {
-                    JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
-                    Material shadowMat=new Material(new JSONObject("{\"name\":\"GROUND_SHADOW\"}"),lights,null);
-                    // Axle and track positions from the actual tire bounds.
                     shadowWheels[0]=(wheels[0].pivot[0]+wheels[1].pivot[0])*.5f;
                     shadowWheels[1]=(wheels[2].pivot[0]+wheels[3].pivot[0])*.5f;
                     shadowWheels[2]=(wheels[0].pivot[2]+wheels[2].pivot[2])*.5f;
                     shadowWheels[3]=(wheels[1].pivot[2]+wheels[3].pivot[2])*.5f;
-                    groundShadow=shadowMesh(new Group(bodyNode,panels),shadowMat);
-                }
-                if(hatch!=null) {
-                    JSONObject bodyNode=new JSONObject("{\"name\":\"BODY\",\"translation\":[0,0,0]}");
-                    Material barrel=new Material(new JSONObject("{\"name\":\"strut\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.018,0.02,0.022,1],\"roughnessFactor\":0.55}}"),lights,null);
-                    Material rod=new Material(new JSONObject("{\"name\":\"strutRod\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.52,0.55,0.58,1],\"metallicFactor\":0.85,\"roughnessFactor\":0.19}}"),lights,null);
-                    for(int i=0;i<4;i++) struts[i]=cylinder(new Group(bodyNode,panels),i%2==0?barrel:rod,i%2==0?.0095f:.004f);
                 }
                 batchOpaque();
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,0);
@@ -826,6 +797,29 @@ public final class CarPreviewView extends GLSurfaceView {
             android.util.Log.i("CarPreview","GL ready in "+(SystemClock.elapsedRealtime()-loadStart)
                     +" ms; home="+homeMode+"; reflection triangles omitted="+saved);
         }
+        private void loadStaticDetails(JSONObject panels,JSONObject lights,JSONObject body) throws Exception {
+            Group cabin=null;
+            for(Group group:groups) if(group.panel==null&&!group.wheel) { cabin=group; break; }
+            Glb details=new Glb(modelData(context,"car/static_details.glb"),false);
+            JSONArray meshes=details.json.getJSONArray("meshes");
+            JSONArray materials=details.json.getJSONArray("materials");
+            for(int i=0;i<meshes.length();i++) {
+                JSONObject mesh=meshes.getJSONObject(i);
+                String name=mesh.getString("name");
+                JSONObject primitive=mesh.getJSONArray("primitives").getJSONObject(0);
+                Material material=new Material(materials.getJSONObject(primitive.getInt("material")),lights,null);
+                if(name.equals("GROUND_SHADOW")) {
+                    if(homeMode) groundShadow=details.mesh(primitive,new Group(body,panels),material);
+                } else if(name.equals("strut")||name.equals("strutRod")) {
+                    if(hatch!=null) {
+                        int slot=name.equals("strut")?0:1;
+                        struts[slot]=details.mesh(primitive,new Group(body,panels),material);
+                        struts[slot+2]=new Mesh(new Group(body,panels),struts[slot]);
+                    }
+                } else if(cabin!=null) opaque.add(details.mesh(primitive,cabin,material));
+            }
+        }
+
         private void batchOpaque() {
             // Keep opaque batches with the same transform and material together.
             // Transparent meshes keep their existing depth-sorted order.
@@ -939,18 +933,6 @@ public final class CarPreviewView extends GLSurfaceView {
                 opaque.add(new Mesh(dest==4?body:wheels[dest],mat,v,idx,new float[]{0,0,0}));
             }
         }
-        private Mesh shadowMesh(Group group, Material material) {
-            FloatBuffer v=ByteBuffer.allocateDirect(4*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            ShortBuffer idx=ByteBuffer.allocateDirect(6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
-            for(int i=0;i<4;i++) {
-                float u=(i&1)==0?0:1, w=i<2?0:1;
-                v.put((2*u-1)*2.48f).put(.012f).put((2*w-1)*1.18f);
-                v.put(0).put(1).put(0).put(u).put(w);
-            }
-            idx.put((short)0).put((short)1).put((short)2).put((short)2).put((short)1).put((short)3);
-            v.flip(); idx.flip();
-            return new Mesh(group,material,v,idx,new float[]{0,.012f,0});
-        }
         private void drawGroundShadow(long now) {
             if(groundShadow==null) return;
             Group g=groundShadow.group;
@@ -964,21 +946,6 @@ public final class CarPreviewView extends GLSurfaceView {
             draw(groundShadow,now);
             GLES20.glDepthMask(true);
             GLES20.glDisable(GLES20.GL_BLEND);
-        }
-        // Unit-length cylinder along local Y; two sliding pieces per hatch support.
-        private Mesh cylinder(Group group,Material material,float radius) {
-            int sides=12;
-            FloatBuffer v=ByteBuffer.allocateDirect(sides*2*32).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            ShortBuffer idx=ByteBuffer.allocateDirect(sides*6*2).order(ByteOrder.nativeOrder()).asShortBuffer();
-            for(int i=0;i<sides;i++) {
-                float a=(float)(i*2*Math.PI/sides), x=(float)Math.cos(a), z=(float)Math.sin(a);
-                for(int y=0;y<2;y++) v.put(radius*x).put(y).put(radius*z).put(x).put(0).put(z).put(0).put(0);
-                int p=i*2,q=((i+1)%sides)*2;
-                idx.put((short)p).put((short)(p+1)).put((short)q);
-                idx.put((short)q).put((short)(p+1)).put((short)(q+1));
-            }
-            v.flip(); idx.flip();
-            return new Mesh(group,material,v,idx,new float[]{0,.5f,0});
         }
         private void strutPart(Mesh m,float x,float y,float z,float dx,float dy,float dz,float start,float length,long now) {
             float len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -1010,6 +977,11 @@ public final class CarPreviewView extends GLSurfaceView {
                 float barrel=.29f, exposed=Math.max(.008f,len-barrel);
                 strutPart(struts[i*2+1],x,y,z,dx,dy,dz,0,exposed+.012f,now);
                 strutPart(struts[i*2],x,y,z,dx,dy,dz,exposed,barrel,now);
+            }
+        }
+        private int loadTexture(String name,boolean environment) throws IOException {
+            try(InputStream stream=context.getAssets().open(name)) {
+                return uploadTexture(BitmapFactory.decodeStream(stream),environment);
             }
         }
         private int uploadTexture(Bitmap bitmap,boolean environment) {

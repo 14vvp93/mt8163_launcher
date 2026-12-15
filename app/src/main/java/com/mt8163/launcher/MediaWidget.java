@@ -32,10 +32,9 @@ final class MediaWidget {
     private final TextView title,artist,time,total;
     private final ImageView previous,play,next;
     private final MediaSpectrumView spectrum;
-    private final View coverFrame;
+    private final GradientDrawable coverRim;
     private String coverKey;
     private boolean hasCover;
-    private int accent=0xfff52c45;
     private final ImageView art;
     private final View placeholder;
     private final SeekBar seek;
@@ -72,7 +71,8 @@ final class MediaWidget {
         next=root.findViewById(R.id.media_next); time=root.findViewById(R.id.media_time);
         total=root.findViewById(R.id.media_total);
         spectrum=root.findViewById(R.id.media_spectrum);
-        coverFrame=root.findViewById(R.id.media_cover_frame);
+        View coverFrame=root.findViewById(R.id.media_cover_frame);
+        coverRim=(GradientDrawable)coverFrame.getBackground().mutate();
         title.setSelected(true); artist.setSelected(true);
         coverFrame.setClipToOutline(true);
         art=root.findViewById(R.id.media_art);
@@ -199,13 +199,9 @@ final class MediaWidget {
             if(max>256) cover=Bitmap.createScaledBitmap(cover,Math.max(1,cover.getWidth()*256/max),
                     Math.max(1,cover.getHeight()*256/max),true);
         }
-        accent=cover==null?0xfff52c45:coverAccent(cover);
-        GradientDrawable rim=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff858a94,0xff24252c,0xff3b1420});
-        rim.setCornerRadius(12*activity.getResources().getDisplayMetrics().density);
+        int accent=cover==null?0xfff52c45:coverAccent(cover);
         int subtle=Color.rgb((Color.red(accent)+170)/2,(Color.green(accent)+110)/2,(Color.blue(accent)+120)/2);
-        rim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),subtle);
-        coverFrame.setBackground(rim);
+        coverRim.setStroke(Math.max(1,Math.round(activity.getResources().getDisplayMetrics().density)),subtle);
         spectrum.setAccent(accent);
         art.animate().cancel();
         art.setImageBitmap(cover);
