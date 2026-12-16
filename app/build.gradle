@@ -62,19 +62,20 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
 }
 tasks.named('preBuild').configure { dependsOn assembleMazda }
 
-def cityPrep = rootProject.file('tools/prepare_city_art.py')
+// Extract reviewed static PNGs. Never substitute the old City artwork.
+def cityArchive = rootProject.file('city_assets.zip')
 def cityRes = layout.buildDirectory.dir('generated/cityRes')
 def prepareCity = tasks.register('prepareCityArtwork') {
-    inputs.file(cityPrep)
-    inputs.file(file('src/main/res/drawable-nodpi/misto_scene.webp'))
-    inputs.file(file('src/main/res/drawable-notnight-nodpi/misto_scene.webp'))
+    inputs.file(cityArchive)
     outputs.dir(cityRes)
     doLast {
-        def python = System.getenv('CITY_ART_PYTHON') ?: 'python3'
-        ['drawable-nodpi':'dark', 'drawable-notnight-nodpi':'light'].each { folder, mode ->
-            def output = new File(cityRes.get().asFile, folder + '/misto_scene_refined.png')
-            project.exec { commandLine python, cityPrep.absolutePath, file('src/main/res/' + folder + '/misto_scene.webp').absolutePath, output.absolutePath, mode }
+        if (!cityArchive.isFile()) throw new GradleException('Add city_assets.zip to the repository root before building')
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(cityArchive.bytes).encodeHex().toString()
+        if (hash != '5071813791bec2bb14adbd7f44b1d95d90f03cade3c50c800713c093573b4686') {
+            throw new GradleException('City artwork checksum mismatch; use the approved archive')
         }
+        delete(cityRes.get().asFile)
+        copy { from zipTree(cityArchive); into cityRes.get().asFile }
     }
 }
 tasks.named('preBuild').configure { dependsOn prepareCity }

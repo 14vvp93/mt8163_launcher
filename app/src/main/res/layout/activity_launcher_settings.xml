@@ -1,60 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/apps_background" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
-        <TextView android:layout_width="match_parent" android:layout_height="48dp"
-            android:drawableLeft="@drawable/ic_apps_settings" android:drawablePadding="10dp"
-            android:gravity="center_vertical" android:text="@string/launcher_settings"
-            android:textColor="@color/main_text" android:textSize="26sp" android:textStyle="bold|italic"/>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/apps_sidebar_item"
-            android:orientation="vertical" android:padding="14dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="@string/theme_design" android:textColor="@color/main_text"
-                android:textSize="20sp" android:textStyle="bold|italic"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:gravity="center_vertical">
-                <RadioButton android:id="@+id/theme_city" android:layout_width="wrap_content" android:layout_height="56dp"
-                    android:checked="true" android:saveEnabled="false"
-                    android:text="@string/theme_city" android:textSize="22sp" android:textColor="@color/main_text"/>
-                <ImageView android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
-                    android:layout_marginLeft="12dp" android:scaleType="fitCenter"
-                    android:src="@drawable/misto_card_dark" android:contentDescription="@string/theme_preview_dark"/>
-                <ImageView android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
-                    android:layout_marginLeft="10dp" android:scaleType="fitCenter"
-                    android:src="@drawable/misto_card_light" android:contentDescription="@string/theme_preview_light"/>
-            </LinearLayout>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:layout_marginBottom="8dp"
-                android:text="@string/theme_mode" android:textColor="@color/main_text" android:textSize="20sp" android:textStyle="bold|italic"/>
-            <RadioGroup android:id="@+id/theme_options" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:saveEnabled="false">
-                <RadioButton android:id="@+id/theme_auto" android:layout_width="0dp" android:layout_height="56dp"
-                    android:layout_weight="1" android:padding="6dp" android:background="@drawable/apps_sidebar_item"
-                    android:text="@string/theme_auto" android:textColor="@color/main_text" android:textSize="17sp" android:saveEnabled="false"/>
-                <RadioButton android:id="@+id/theme_light" android:layout_width="0dp" android:layout_height="56dp"
-                    android:layout_weight="1" android:layout_marginLeft="6dp" android:padding="6dp"
-                    android:background="@drawable/apps_sidebar_item" android:text="@string/theme_light"
-                    android:textColor="@color/main_text" android:textSize="17sp" android:saveEnabled="false"/>
-                <RadioButton android:id="@+id/theme_dark" android:layout_width="0dp" android:layout_height="56dp"
-                    android:layout_weight="1" android:layout_marginLeft="6dp" android:padding="6dp"
-                    android:background="@drawable/apps_sidebar_item" android:text="@string/theme_dark"
-                    android:textColor="@color/main_text" android:textSize="17sp" android:saveEnabled="false"/>
-            </RadioGroup>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" android:text="@string/theme_auto_hint" android:textColor="@color/apps_muted" android:textSize="14sp"/>
-        </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:orientation="horizontal">
-            <Button android:id="@+id/settings_back" android:layout_width="112dp" android:layout_height="56dp"
-                android:background="@drawable/apps_sidebar_item" android:text="@string/settings_back"
-                android:textColor="@color/main_text" android:textAllCaps="false" android:textSize="18sp"/>
-            <Button android:id="@+id/system_settings" android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1"
-                android:layout_marginLeft="10dp" android:background="@drawable/apps_sidebar_item"
-                android:text="@string/system_settings" android:textColor="@color/main_text"
-                android:textAllCaps="false" android:textSize="18sp"/>
-        </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/city_screen" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/screen_background">
+    <FrameLayout android:id="@+id/city_design" android:layout_width="1280dp" android:layout_height="720dp" android:background="@drawable/city_settings" android:focusableInTouchMode="true">
+        <ImageView android:id="@+id/settings_home" android:layout_width="54dp" android:layout_height="46dp" android:layout_marginLeft="53dp" android:layout_marginTop="14dp" android:src="@drawable/ic_misto_home" android:scaleType="fitCenter" android:tint="@color/main_text" android:padding="7dp" android:clickable="true" android:focusable="true" android:background="@drawable/misto_touch" android:contentDescription="@string/settings_back"/>
+        <ImageView  android:layout_width="57dp" android:layout_height="57dp" android:layout_marginLeft="88dp" android:layout_marginTop="101dp" android:src="@drawable/ic_apps_settings" android:scaleType="fitCenter" android:contentDescription="@null"/>
+        <TextView android:layout_width="1005dp" android:layout_height="60dp" android:layout_marginLeft="169dp" android:layout_marginTop="99dp" android:text="@string/launcher_settings" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="37dp" android:gravity="center_vertical" android:includeFontPadding="false" />
+        <TextView android:layout_width="970dp" android:layout_height="44dp" android:layout_marginLeft="187dp" android:layout_marginTop="194dp" android:text="@string/theme_design" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="29dp" android:gravity="center_vertical" android:includeFontPadding="false" />
+        <ImageView  android:layout_width="258dp" android:layout_height="128dp" android:layout_marginLeft="187dp" android:layout_marginTop="253dp" android:src="@drawable/city_preview_dark" android:scaleType="fitCenter" android:contentDescription="@string/theme_preview_dark"/>
+        <ImageView  android:layout_width="258dp" android:layout_height="128dp" android:layout_marginLeft="462dp" android:layout_marginTop="253dp" android:src="@drawable/city_preview_light" android:scaleType="fitCenter" android:contentDescription="@string/theme_preview_light"/>
+        <RadioButton android:id="@+id/theme_city" android:layout_width="410dp" android:layout_height="86dp" android:layout_marginLeft="747dp" android:layout_marginTop="270dp" android:checked="true" android:saveEnabled="false" android:buttonTint="@color/launcher_accent" android:text="@string/theme_city" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="34dp"/>
+        <TextView android:layout_width="970dp" android:layout_height="42dp" android:layout_marginLeft="187dp" android:layout_marginTop="391dp" android:text="@string/theme_mode" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="27dp" android:gravity="center_vertical" android:includeFontPadding="false" />
+        <RadioGroup android:id="@+id/theme_options" android:layout_width="982dp" android:layout_height="78dp" android:layout_marginLeft="187dp" android:layout_marginTop="440dp" android:orientation="horizontal" android:saveEnabled="false">
+            <RadioButton android:id="@+id/theme_auto" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"  android:background="@drawable/city_mode_button" android:buttonTint="@color/launcher_accent" android:paddingLeft="14dp" android:paddingRight="10dp" android:text="@string/theme_auto" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:textSize="25dp" android:gravity="center_vertical" android:maxLines="1" android:saveEnabled="false"/>
+            <RadioButton android:id="@+id/theme_light" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="16dp" android:background="@drawable/city_mode_button" android:buttonTint="@color/launcher_accent" android:paddingLeft="14dp" android:paddingRight="10dp" android:text="@string/theme_light" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:textSize="25dp" android:gravity="center_vertical" android:maxLines="1" android:saveEnabled="false"/>
+            <RadioButton android:id="@+id/theme_dark" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="16dp" android:background="@drawable/city_mode_button" android:buttonTint="@color/launcher_accent" android:paddingLeft="14dp" android:paddingRight="10dp" android:text="@string/theme_dark" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:textSize="25dp" android:gravity="center_vertical" android:maxLines="1" android:saveEnabled="false"/>
+        </RadioGroup>
+        <TextView android:layout_width="334dp" android:layout_height="97dp" android:layout_marginLeft="67dp" android:layout_marginTop="583dp" android:text="@string/settings_back" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="31dp" android:gravity="center" android:includeFontPadding="false" android:id="@+id/settings_back" android:background="@drawable/misto_touch" android:clickable="true" android:focusable="true"/>
+        <TextView android:layout_width="768dp" android:layout_height="97dp" android:layout_marginLeft="450dp" android:layout_marginTop="583dp" android:text="@string/system_settings" android:textColor="@color/main_text" android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:textSize="31dp" android:gravity="center" android:includeFontPadding="false" android:id="@+id/system_settings" android:background="@drawable/misto_touch" android:clickable="true" android:focusable="true"/>
+    </FrameLayout>
+</FrameLayout>

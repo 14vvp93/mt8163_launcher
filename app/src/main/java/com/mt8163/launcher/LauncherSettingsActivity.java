@@ -12,6 +12,13 @@ public final class LauncherSettingsActivity extends ThemeActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
+        CityLayout.attach(findViewById(R.id.city_screen),findViewById(R.id.city_design));
+        findViewById(R.id.settings_home).setOnClickListener(v -> {
+            Intent home=new Intent(this,MainActivity.class);
+            home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(home);
+            finish();
+        });
         findViewById(R.id.theme_city).setOnClickListener(v -> selectCityTheme());
         RadioGroup themes=findViewById(R.id.theme_options);
         int value=mode(this);

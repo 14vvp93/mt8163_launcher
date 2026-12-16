@@ -50,7 +50,7 @@ public final class MainActivity extends ThemeActivity {
     private CarPreviewView car;
     private MediaWidget media;
     private TelemetryWidget telemetry;
-    private View mediaPanel,design,mediaSeek;
+    private View mediaPanel,design,mediaSeek,carPlatform;
     private ValueAnimator centreAnimation;
     private boolean targetMediaMode;
     private boolean centreGesture,centreSwiping,centreBlocked;
@@ -108,6 +108,7 @@ public final class MainActivity extends ThemeActivity {
         car=findViewById(R.id.car_demo);
         car.setHomeMode();
         mediaPanel=findViewById(R.id.media_panel);
+        carPlatform=findViewById(R.id.car_platform);
         mediaSeek=findViewById(R.id.media_seek);
         media=new MediaWidget(this,mediaPanel);
         mediaMode=getPreferences(MODE_PRIVATE).getBoolean("media_mode",false);
@@ -124,9 +125,9 @@ public final class MainActivity extends ThemeActivity {
             // SurfaceView stays outside the scaled design so its physical surface matches its viewport.
             float unit=density*scale;
             FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)car.getLayoutParams();
-            p.width=Math.max(1,Math.round(550*unit)); p.height=Math.max(1,Math.round(270*unit));
-            p.leftMargin=Math.round(design.getTranslationX()+365*unit);
-            p.topMargin=Math.round(design.getTranslationY()+174*unit);
+            p.width=Math.max(1,Math.round(480*unit)); p.height=Math.max(1,Math.round(280*unit));
+            p.leftMargin=Math.round(design.getTranslationX()+400*unit);
+            p.topMargin=Math.round(design.getTranslationY()+165*unit);
             car.setLayoutParams(p);
         });
         speedNeedle = findViewById(R.id.speed_needle);
@@ -263,8 +264,8 @@ public final class MainActivity extends ThemeActivity {
         float x=(event.getRawX()-touchLocation[0])/unit;
         float y=(event.getRawY()-touchLocation[1])/unit;
         // The left dial only; no overlap with the centre widget or telemetry.
-        float dx=(x-191f)/180f,dy=(y-269f)/180f;
-        return x<365f&&dx*dx+dy*dy<=1f;
+        float dx=(x-225f)/170f,dy=(y-270f)/170f;
+        return x<400f&&dx*dx+dy*dy<=1f;
     }
 
     // Route horizontal gestures only in the central widget viewport.
@@ -357,7 +358,7 @@ public final class MainActivity extends ThemeActivity {
         float unit=getResources().getDisplayMetrics().density*design.getScaleX();
         float x=(event.getRawX()-touchLocation[0])/unit;
         float y=(event.getRawY()-touchLocation[1])/unit;
-        return x>=365f&&x<=915f&&y>=174f&&y<=444f;
+        return x>=400f&&x<=880f&&y>=165f&&y<=449f;
     }
 
     private boolean insideSeek(MotionEvent event) {
@@ -413,7 +414,7 @@ public final class MainActivity extends ThemeActivity {
         // SurfaceView on Android 9 follows translation/scale but not reliable alpha.
         // Shrink its surface enough that even the shifted bounds stay within the centre.
         boolean gl=widget==car;
-        float unit=gl?car.getWidth()/550f:getResources().getDisplayMetrics().density;
+        float unit=gl?car.getWidth()/480f:getResources().getDisplayMetrics().density;
         widget.setTranslationX(direction*24f*unit*amount);
         float scale=1f-(gl?.10f:.06f)*amount;
         widget.setScaleX(scale);
@@ -445,6 +446,7 @@ public final class MainActivity extends ThemeActivity {
     }
 
     private void updateCentre() {
+        carPlatform.setVisibility(mediaMode?View.GONE:View.VISIBLE);
         // Keep the EGL context and its uploaded meshes/textures between widgets.
         // GONE releases the window surface, not the active GL context.
         // The GL thread waits without rendering until the surface returns.

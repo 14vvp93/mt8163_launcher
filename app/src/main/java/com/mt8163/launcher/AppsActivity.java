@@ -40,13 +40,13 @@ public final class AppsActivity extends ThemeActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_apps);
+        CityLayout.attach(findViewById(R.id.city_screen),findViewById(R.id.apps_root));
         cache=AppMenuCache.get(this);
         all=cache.entries();
         empty=findViewById(R.id.apps_empty);
         indicator=findViewById(R.id.apps_pages_indicator);
         density=getResources().getDisplayMetrics().density;
-        int width=dp(getResources().getConfiguration().screenWidthDp)
-                -getResources().getDimensionPixelSize(R.dimen.apps_sidebar_width)-dp(1);
+        int width=dp(1066);
         columns=columnsForWidth(width);
         findViewById(R.id.apps_home).setOnClickListener(v -> finish());
         findViewById(R.id.apps_settings).setOnClickListener(v -> open(new Intent(this, LauncherSettingsActivity.class)));

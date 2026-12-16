@@ -1,14 +1,5 @@
-# Місто / City — integration candidate
+# Місто / City — approved-artwork integration
 
-Separate branch based on existing theme/misto. The main branch and previous theme branch are unchanged.
+Upload the exact conversation artifact `city_assets.zip` to the repository root on **theme/city-approved**. SHA-256: `5071813791bec2bb14adbd7f44b1d95d90f03cade3c50c800713c093573b4686`. The push workflow builds after the file is added. Gradle verifies the checksum and extracts it as Android resources; no fallback to legacy artwork.
 
-- One shared 1280×720 coordinate system; dark/light static artwork.
-- Speedometer: 0–220 km/h, 20 major / 5 minor, 250° sweep; RPM: 0–8000, redline 6500.
-- GPS satellite count inside the speedometer; GPS replaces km/h only in GPS mode.
-- Lighting indicators under digital speed; turn indicators under RPM.
-- Exclusive central car and media states (existing swipe gesture). Existing live 3D model, not a baked car image.
-- Media track and artist above spectrum; no hard rectangular border.
-- Compact app sidebar, settings gear; existing system/auto/light/dark selection.
-- Telemetry units V, km, °C; monochrome pictograms.
-
-Artwork source is the previous Misto branch's static WebP, not the final conversational PNG mockup. Refined dial faces are generated as PNG at build time, not on the head unit. The latest exact mockups and all twelve final demo states still need asset transfer and review. No physical MT8163 regression test is claimed.
+The branch uses a shared 1280×720 coordinate system for home, apps and settings, preserving the car renderer, GPS, media session, spectrum, paging and mode preferences. Apps are installed applications, not baked example icons. The upper strip remains reserved. The reviewed static assets retain some differences from the generated concept images; visual/device tests remain required. The archive contains six static PNGs, tiles, two preview crops, a soft media scrim and a car-only platform ring.
