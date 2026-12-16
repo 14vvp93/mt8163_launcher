@@ -1,6 +1,8 @@
 name: Manual APK Build
 
 on:
+  push:
+    branches: ['theme/city']
   workflow_dispatch:
     inputs:
       force:
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   check:
     name: Check commit
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/theme/misto'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/theme/misto' || github.ref == 'refs/heads/theme/city'
     runs-on: ubuntu-24.04
     outputs:
       needed: ${{ steps.check.outputs.needed }}
@@ -83,6 +85,14 @@ jobs:
           fi
           COMMIT="$(git rev-parse --short=7 HEAD)"
           echo "apk=mt8163_launcher_${VERSION_NAME}_${COMMIT}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Set up City artwork generator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core fonts-dejavu-extra
+          python3 -m venv "$RUNNER_TEMP/city-art"
+          "$RUNNER_TEMP/city-art/bin/python" -m pip install Pillow==11.3.0
+          echo "CITY_ART_PYTHON=$RUNNER_TEMP/city-art/bin/python" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug

@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="530dp" android:layout_height="252dp" android:background="@drawable/misto_media_panel">
-    <FrameLayout android:id="@+id/media_cover_frame" android:layout_width="119dp" android:layout_height="119dp" android:layout_marginLeft="17dp" android:layout_marginTop="15dp"
+    <FrameLayout android:id="@+id/media_cover_frame" android:layout_width="119dp" android:layout_height="119dp" android:layout_marginLeft="17dp" android:layout_marginTop="12dp"
         android:background="@drawable/media_cover" android:padding="3dp">
         <ImageView android:id="@+id/media_art" android:layout_width="match_parent" android:layout_height="match_parent"
             android:scaleType="centerCrop" android:background="@drawable/media_art_clip" android:clipToOutline="true" android:contentDescription="Обкладинка"/>
         <TextView android:id="@+id/media_placeholder" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:text="♫" android:textColor="@color/media_placeholder" android:textSize="53dp"/>
     </FrameLayout>
-    <TextView android:id="@+id/media_title" android:layout_width="360dp" android:layout_height="38dp" android:layout_marginLeft="152dp" android:layout_marginTop="17dp"
+    <TextView android:id="@+id/media_title" android:layout_width="360dp" android:layout_height="38dp" android:layout_marginLeft="152dp" android:layout_marginTop="12dp"
         android:fontFamily="@string/launcher_font_family" android:textStyle="bold|italic" android:singleLine="true"
         android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:gravity="center_vertical"
         android:includeFontPadding="false" android:textColor="@color/main_text" android:textSize="29dp"/>
-    <TextView android:id="@+id/media_artist" android:layout_width="360dp" android:layout_height="27dp" android:layout_marginLeft="152dp" android:layout_marginTop="59dp"
+    <TextView android:id="@+id/media_artist" android:layout_width="360dp" android:layout_height="27dp" android:layout_marginLeft="152dp" android:layout_marginTop="49dp"
         android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:singleLine="true"
         android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:gravity="center_vertical"
         android:includeFontPadding="false" android:textColor="@color/media_secondary" android:textSize="20dp"/>
-    <com.mt8163.launcher.MediaSpectrumView android:id="@+id/media_spectrum" android:layout_width="360dp" android:layout_height="44dp" android:layout_marginLeft="152dp" android:layout_marginTop="90dp"/>
+    <com.mt8163.launcher.MediaSpectrumView android:id="@+id/media_spectrum" android:layout_width="360dp" android:layout_height="52dp" android:layout_marginLeft="152dp" android:layout_marginTop="79dp"/>
         <TextView android:id="@+id/media_time" android:layout_width="68dp" android:layout_height="30dp" android:layout_marginLeft="14dp" android:layout_marginTop="141dp"
             android:fontFamily="@string/launcher_font_family" android:textStyle="italic" android:gravity="center"
             android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/media_time"

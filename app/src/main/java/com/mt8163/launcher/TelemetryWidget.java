@@ -24,7 +24,7 @@ final class TelemetryWidget {
         set(voltage,"Напруга",valid(value,0,32)?String.format(Locale.ROOT,"%.1f V",value):"— V");
     }
     void setRangeKm(Integer value) {
-        set(range,"Запас ходу",value!=null&&value>=0&&value<=9999?value+" км":"— км");
+        set(range,"Запас ходу",value!=null&&value>=0&&value<=9999?value+" km":"— km");
     }
     void setOutsideC(Float value) {
         set(outside,"Температура на вулиці",valid(value,-80,80)?Math.round(value)+" °C":"— °C");

@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="22dp" android:height="150dp" android:viewportWidth="22" android:viewportHeight="150">
-    <path android:pathData="M11,0 L17,138 Q17,144 11,146 Q5,144 5,138 Z" android:fillColor="#9C081B"/>
-    <path android:pathData="M11,0 L15,138 Q15,142 11,143 L7,138 Z">
-        <aapt:attr name="android:fillColor"><gradient android:startX="7" android:startY="70" android:endX="15" android:endY="70">
-            <item android:offset="0" android:color="#FF7A1022"/><item android:offset="0.42" android:color="#FFFFE4D9"/>
-            <item android:offset="0.62" android:color="#FFFF4340"/><item android:offset="1" android:color="#FFB20C19"/>
-        </gradient></aapt:attr>
-    </path>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="22dp" android:height="150dp" android:viewportWidth="22" android:viewportHeight="150">
+    <path android:fillColor="#9A0716" android:pathData="M11,0 L16,143 L11,150 L6,143 Z"/>
+    <path android:fillColor="#F51B25" android:pathData="M11,0 L13.8,143 L11,147 L8.2,143 Z"/>
+    <path android:fillColor="#FF8D82" android:pathData="M11,0 L11,138 L9.6,142 Z"/>
 </vector>
