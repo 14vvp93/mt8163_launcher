@@ -63,13 +63,18 @@ def assembleMazda = tasks.register('assembleMazdaModel') {
 tasks.named('preBuild').configure { dependsOn assembleMazda }
 
 // Extract reviewed static PNGs. Never substitute the old City artwork.
-def cityArchive = rootProject.file('city_assets.zip')
+def cityParts = fileTree('src/main/cityAssetsParts') { include 'city_assets.zip.part*' }
 def cityRes = layout.buildDirectory.dir('generated/cityRes')
 def prepareCity = tasks.register('prepareCityArtwork') {
-    inputs.file(cityArchive)
+    inputs.files(cityParts)
     outputs.dir(cityRes)
     doLast {
-        if (!cityArchive.isFile()) throw new GradleException('Add city_assets.zip to the repository root before building')
+        def parts = cityParts.files.sort { it.name }
+        if (parts.size() != 18) throw new GradleException('Missing approved City artwork parts')
+        def cityArchive = new File(temporaryDir, 'city_assets.zip')
+        cityArchive.withOutputStream { stream -> parts.each { part ->
+            part.withInputStream { input -> stream << input }
+        } }
         def hash = java.security.MessageDigest.getInstance('SHA-256').digest(cityArchive.bytes).encodeHex().toString()
         if (hash != '5071813791bec2bb14adbd7f44b1d95d90f03cade3c50c800713c093573b4686') {
             throw new GradleException('City artwork checksum mismatch; use the approved archive')

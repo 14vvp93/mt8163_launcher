@@ -3,7 +3,7 @@ name: Manual APK Build
 on:
   push:
     branches: ['theme/city-approved']
-    paths: ['city_assets.zip', 'app/**', '.github/workflows/build.yml']
+    paths: ['app/**', '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       force:
@@ -36,11 +36,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE_BUILD: ${{ inputs.force }}
         run: |
-          if [ ! -f city_assets.zip ]; then
-            echo "City assets not transferred yet; no APK will be published." >> "$GITHUB_STEP_SUMMARY"
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if [ "$FORCE_BUILD" = "true" ]; then
             echo "needed=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -96,8 +91,9 @@ jobs:
 
       - name: Verify approved assets
         run: |
-          echo '5071813791bec2bb14adbd7f44b1d95d90f03cade3c50c800713c093573b4686  city_assets.zip' | sha256sum -c -
-          unzip -t city_assets.zip
+          cat app/src/main/cityAssetsParts/city_assets.zip.part* > "$RUNNER_TEMP/city_assets.zip"
+          echo "5071813791bec2bb14adbd7f44b1d95d90f03cade3c50c800713c093573b4686  $RUNNER_TEMP/city_assets.zip" | sha256sum -c -
+          unzip -t "$RUNNER_TEMP/city_assets.zip"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
